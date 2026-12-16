@@ -154,35 +154,40 @@ export function renderSpaceCanvas() {
         ctx.fill();
     }
 
+    const isCompact = w < 480;
     const cx = w / 2;
     const cy = h * 0.54;
-    const scale = pgState.mass === 1 ? 0.85 : (pgState.mass === 2 ? 1.05 : 1.28);
+    const baseScale = pgState.mass === 1 ? 0.85 : (pgState.mass === 2 ? 1.05 : 1.28);
+    const scale = baseScale * (isCompact ? 0.82 : 1);
     const shipW = 84 * scale;
     const shipH = 52 * scale;
+    const thrustArrowLen = Math.min(115, w * 0.28);
+    const actionLabel = isCompact ? 'กิริยา: ดันก๊าซ 20 N' : 'แรงกิริยา: ยานดันก๊าซ 20 N';
+    const reactionLabel = isCompact ? 'ปฏิกิริยา: ดันยาน 20 N' : 'แรงปฏิกิริยา: ก๊าซดันยาน 20 N';
 
     // เปลวไฟไอพ่นและลูกศรแรงกิริยา-ปฏิกิริยา
     if (pgState.pushDir === 1) {
         ctx.fillStyle = '#f97316';
         ctx.beginPath();
         ctx.moveTo(cx - shipW / 2, cy - 11);
-        ctx.lineTo(cx - shipW / 2 - 42 - Math.random() * 12, cy);
+        ctx.lineTo(cx - shipW / 2 - (isCompact ? 30 : 42) - Math.random() * 12, cy);
         ctx.lineTo(cx - shipW / 2, cy + 11);
         ctx.closePath();
         ctx.fill();
 
-        drawVectorArrow(ctx, cx - shipW / 2 - 8, cy - 34, cx - shipW / 2 - 115, cy - 34, '#f43f5e', 4, 'แรงกิริยา: ยานดันก๊าซ 20 N', -15);
-        drawVectorArrow(ctx, cx, cy - shipH / 2 - 26, cx + 115, cy - shipH / 2 - 26, '#fb923c', 5, 'แรงปฏิกิริยา: ก๊าซดันยาน 20 N', -15);
+        drawVectorArrow(ctx, cx - shipW / 2 - 8, cy - 30, cx - shipW / 2 - thrustArrowLen, cy - 30, '#f43f5e', 4, actionLabel, -14);
+        drawVectorArrow(ctx, cx, cy - shipH / 2 - 28, cx + thrustArrowLen, cy - shipH / 2 - 28, '#fb923c', 5, reactionLabel, -14);
     } else if (pgState.pushDir === -1) {
         ctx.fillStyle = '#3b82f6';
         ctx.beginPath();
         ctx.moveTo(cx + shipW / 2, cy - 11);
-        ctx.lineTo(cx + shipW / 2 + 42 + Math.random() * 12, cy);
+        ctx.lineTo(cx + shipW / 2 + (isCompact ? 30 : 42) + Math.random() * 12, cy);
         ctx.lineTo(cx + shipW / 2, cy + 11);
         ctx.closePath();
         ctx.fill();
 
-        drawVectorArrow(ctx, cx + shipW / 2 + 8, cy - 34, cx + shipW / 2 + 115, cy - 34, '#f43f5e', 4, 'แรงกิริยา: ยานดันก๊าซ 20 N', -15);
-        drawVectorArrow(ctx, cx, cy - shipH / 2 - 26, cx - 115, cy - shipH / 2 - 26, '#60a5fa', 5, 'แรงปฏิกิริยา: ก๊าซดันยาน 20 N', -15);
+        drawVectorArrow(ctx, cx + shipW / 2 + 8, cy - 30, cx + shipW / 2 + thrustArrowLen, cy - 30, '#f43f5e', 4, actionLabel, -14);
+        drawVectorArrow(ctx, cx, cy - shipH / 2 - 28, cx - thrustArrowLen, cy - shipH / 2 - 28, '#60a5fa', 5, reactionLabel, -14);
     }
 
     // ตัวยานอวกาศ
@@ -199,7 +204,7 @@ export function renderSpaceCanvas() {
     ctx.fill();
 
     ctx.fillStyle = '#1e293b';
-    ctx.font = 'bold 13px "Prompt", sans-serif';
+    ctx.font = (isCompact ? 'bold 11.5px' : 'bold 13px') + ' "Prompt", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(pgState.mass + ' kg', cx, cy + shipH * 0.34);
     ctx.restore();
@@ -207,7 +212,8 @@ export function renderSpaceCanvas() {
     // ลูกศรเวกเตอร์ความเร็ว v
     if (Math.abs(pgState.vel) > 0.1) {
         const vDir = pgState.vel > 0 ? 1 : -1;
-        const vLen = Math.min(160, Math.abs(pgState.vel) * 3.5 + 25);
-        drawVectorArrow(ctx, cx, cy + shipH / 2 + 24, cx + vDir * vLen, cy + shipH / 2 + 24, '#38bdf8', 4, 'ความเร็ว v = ' + Math.abs(pgState.vel).toFixed(1) + ' m/s', 18);
+        const maxVelArrow = Math.min(160, w * 0.4);
+        const vLen = Math.min(maxVelArrow, Math.abs(pgState.vel) * 3.2 + 22);
+        drawVectorArrow(ctx, cx, cy + shipH / 2 + 22, cx + vDir * vLen, cy + shipH / 2 + 22, '#38bdf8', 4, 'ความเร็ว v = ' + Math.abs(pgState.vel).toFixed(1) + ' m/s', 18);
     }
 }

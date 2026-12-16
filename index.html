@@ -121,7 +121,7 @@
                         <span>🔵 ฝั่งซ้าย (ทีมสีน้ำเงิน ◀)</span>
                         <span id="nf-left-total" style="background: #2563eb; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 0.85rem;">0 N</span>
                     </div>
-                    <div class="grid-3">
+                    <div class="grid-3-keep">
                         <div class="puller-box">
                             <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยเล็ก</div>
                             <div class="puller-mag" style="color: #1d4ed8;">10 N</div>
@@ -157,7 +157,7 @@
                         <span>🟠 ฝั่งขวา (ทีมสีส้มแดง ▶)</span>
                         <span id="nf-right-total" style="background: #ea580c; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 0.85rem;">0 N</span>
                     </div>
-                    <div class="grid-3">
+                    <div class="grid-3-keep">
                         <div class="puller-box">
                             <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยเล็ก</div>
                             <div class="puller-mag" style="color: #c2410c;">10 N</div>
@@ -266,7 +266,7 @@
 
                 <!-- แผงแสดงค่าเปรียบเทียบสเกลาร์ vs เวกเตอร์ -->
                 <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <div class="grid-2">
+                    <div class="grid-2-keep">
                         <div class="metric-card-blue">
                             <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: #1d4ed8;">
                                 <span>ปริมาณสเกลาร์</span>
@@ -298,7 +298,7 @@
                     </div>
 
                     <!-- เปรียบเทียบ อัตราเร็วเฉลี่ย vs ความเร็วเฉลี่ย -->
-                    <div class="grid-2">
+                    <div class="grid-2-keep">
                         <div class="card" style="border: 2px solid #bfdbfe; padding: 12px;">
                             <div style="font-size: 0.78rem; font-weight: 700; color: #1d4ed8;">อัตราเร็วเฉลี่ย (สเกลาร์)</div>
                             <div id="map-speed-val" style="font-size: 1.35rem; font-weight: 800; color: #2563eb; margin-top: 2px;">0.00 <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span></div>
@@ -312,7 +312,7 @@
                         </div>
                     </div>
 
-                    <div style="background: #1e293b; color: #e2e8f0; border-radius: 12px; padding: 10px 14px; font-size: 0.78rem; display: flex; justify-content: space-between;">
+                    <div style="background: #1e293b; color: #e2e8f0; border-radius: 12px; padding: 10px 14px; font-size: 0.78rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px;">
                         <span>🏠 บ้าน: <strong>(1, 4)</strong></span>
                         <span>🚶 ปัจจุบัน: <strong id="map-curr-coord" style="color: #fde047;">(1, 4)</strong></span>
                         <span>🏫 โรงเรียน: <strong style="color: #6ee7b7;">(6, 1)</strong></span>
@@ -377,7 +377,7 @@
                     <div style="font-size: 0.78rem; font-weight: 600; color: #64748b; text-align: center; margin-bottom: 10px;">
                         กดปุ่มค้างไว้เพื่อจุดไอพ่นออกแรง 20 N (ปล่อยมือเมื่อต้องการหยุดออกแรง)
                     </div>
-                    <div class="grid-3">
+                    <div class="grid-3-keep">
                         <button id="pg-push-left" class="hold-btn btn-blue">
                             <span style="font-size: 1.15rem;">◀ 🔥</span>
                             <span>ผลักไปทางซ้าย (◀)</span>
@@ -397,7 +397,7 @@
                     <div style="font-size: 0.78rem; font-weight: 600; color: #64748b; margin-bottom: 10px;">
                         เลือกมวลของยาน (ความเฉื่อย m):
                     </div>
-                    <div class="grid-3">
+                    <div class="grid-3-keep">
                         <button id="mass-btn-1" class="mass-btn active" onclick="setSpaceMass(1)">เบา<br><span style="font-size: 1rem;">1 kg</span></button>
                         <button id="mass-btn-2" class="mass-btn" onclick="setSpaceMass(2)">ปานกลาง<br><span style="font-size: 1rem;">2 kg</span></button>
                         <button id="mass-btn-4" class="mass-btn" onclick="setSpaceMass(4)">หนัก<br><span style="font-size: 1rem;">4 kg</span></button>
@@ -508,6 +508,7 @@
                 </div>
 
                 <h3 style="font-size: 0.95rem; font-weight: 700; color: #3730a3; margin-top: 4px;">2. ตารางเปรียบเทียบปริมาณสเกลาร์ vs ปริมาณเวกเตอร์</h3>
+                <div class="table-scroll">
                 <table class="summary-table">
                     <thead>
                         <tr>
@@ -539,6 +540,7 @@
                         </tr>
                     </tbody>
                 </table>
+                </div>
 
                 <div style="text-align: right; margin-top: 6px;">
                     <button class="btn btn-slate" onclick="closeLawModal()">เข้าใจแล้ว กลับสู่ห้องทดลอง</button>

@@ -61,16 +61,23 @@ export function drawVectorArrow(ctx, fromX, fromY, toX, toY, color, lineWidth, l
     ctx.fill();
 
     if (label) {
-        const midX = (fromX + toX) / 2;
+        const canvasW = ctx.canvas.clientWidth || 640;
+        const isCompact = canvasW < 460;
+        let midX = (fromX + toX) / 2;
         const midY = (fromY + toY) / 2 + (labelOffsetY || -14);
-        ctx.font = 'bold 12px "Prompt", sans-serif';
+        ctx.font = (isCompact ? 'bold 10.5px' : 'bold 12px') + ' "Prompt", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        const padX = 7;
+        const padX = isCompact ? 5 : 7;
+        const boxH = isCompact ? 18 : 20;
         const textW = ctx.measureText(label).width;
+        const halfBoxW = textW / 2 + padX;
+        // ป้องกันป้ายกำกับล้นขอบซ้าย-ขวาบนจอมือถือ
+        midX = Math.max(halfBoxW + 6, Math.min(canvasW - halfBoxW - 6, midX));
+
         ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-        fillRoundRect(ctx, midX - textW / 2 - padX, midY - 10, textW + padX * 2, 20, 6);
+        fillRoundRect(ctx, midX - halfBoxW, midY - boxH / 2, halfBoxW * 2, boxH, 6);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.4;

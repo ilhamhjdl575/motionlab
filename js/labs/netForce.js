@@ -162,9 +162,10 @@ export function renderNetForceCanvas() {
     const { ctx, width: w, height: h } = setup;
     ctx.clearRect(0, 0, w, h);
 
-    const trackY = h * 0.74;
+    const isCompact = w < 480;
+    const trackY = h * 0.76;
     const centerX = w / 2;
-    const trackHalfW = w * 0.36;
+    const trackHalfW = w * (isCompact ? 0.34 : 0.36);
     const boxX = centerX + (nfState.pos / nfState.maxPos) * trackHalfW;
 
     // พื้นรางและสเกลระยะทาง
@@ -178,9 +179,10 @@ export function renderNetForceCanvas() {
     ctx.stroke();
 
     ctx.fillStyle = '#334155';
-    ctx.font = '11px "Prompt", sans-serif';
+    ctx.font = (isCompact ? '10px' : '11px') + ' "Prompt", sans-serif';
     ctx.textAlign = 'center';
-    for (let m = -10; m <= 10; m += 2) {
+    const tickStep = isCompact ? 5 : 2;
+    for (let m = -10; m <= 10; m += tickStep) {
         const tx = centerX + (m / nfState.maxPos) * trackHalfW;
         ctx.beginPath();
         ctx.moveTo(tx, trackY);
@@ -190,34 +192,39 @@ export function renderNetForceCanvas() {
     }
 
     // เสาสุดรางซ้าย-ขวา
+    const postOffset = isCompact ? 34 : 44;
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(centerX - trackHalfW - 44, trackY - 34, 8, 34);
-    ctx.fillRect(centerX + trackHalfW + 36, trackY - 34, 8, 34);
+    ctx.fillRect(centerX - trackHalfW - postOffset, trackY - 34, 8, 34);
+    ctx.fillRect(centerX + trackHalfW + postOffset - 8, trackY - 34, 8, 34);
 
     // เชือกดึง
-    const ropeY = trackY - 34;
-    const leftEnd = Math.max(16, boxX - 135);
-    const rightEnd = Math.min(w - 16, boxX + 135);
+    const ropeY = trackY - (isCompact ? 28 : 34);
+    const ropeReach = isCompact ? Math.min(105, w * 0.34) : 135;
+    const leftEnd = Math.max(12, boxX - ropeReach);
+    const rightEnd = Math.min(w - 12, boxX + ropeReach);
     ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = isCompact ? 3 : 4;
     ctx.beginPath();
     ctx.moveTo(leftEnd, ropeY);
     ctx.lineTo(rightEnd, ropeY);
     ctx.stroke();
 
     // ตัวช่วยดึงฝั่งซ้าย
+    const pullerStart = isCompact ? 38 : 52;
+    const pullerGap = isCompact ? 13 : 20;
+    const pullerScale = isCompact ? 0.78 : 1;
     const leftPullers = [];
     [50, 20, 10].forEach(mag => {
         for (let i = 0; i < nfState.left[mag]; i++) leftPullers.push(mag);
     });
     leftPullers.forEach((mag, idx) => {
-        const px = boxX - 52 - idx * 20;
-        const r = mag === 50 ? 12 : (mag === 20 ? 9.5 : 7.5);
+        const px = boxX - pullerStart - idx * pullerGap;
+        const r = (mag === 50 ? 12 : (mag === 20 ? 9.5 : 7.5)) * pullerScale;
         ctx.fillStyle = '#2563eb';
         ctx.beginPath();
         ctx.arc(px, ropeY - r - 3, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillRect(px - r * 0.65, ropeY - 3, r * 1.3, 22);
+        ctx.fillRect(px - r * 0.65, ropeY - 3, r * 1.3, 20 * pullerScale);
     });
 
     // ตัวช่วยดึงฝั่งขวา
@@ -226,18 +233,18 @@ export function renderNetForceCanvas() {
         for (let i = 0; i < nfState.right[mag]; i++) rightPullers.push(mag);
     });
     rightPullers.forEach((mag, idx) => {
-        const px = boxX + 52 + idx * 20;
-        const r = mag === 50 ? 12 : (mag === 20 ? 9.5 : 7.5);
+        const px = boxX + pullerStart + idx * pullerGap;
+        const r = (mag === 50 ? 12 : (mag === 20 ? 9.5 : 7.5)) * pullerScale;
         ctx.fillStyle = '#ea580c';
         ctx.beginPath();
         ctx.arc(px, ropeY - r - 3, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillRect(px - r * 0.65, ropeY - 3, r * 1.3, 22);
+        ctx.fillRect(px - r * 0.65, ropeY - 3, r * 1.3, 20 * pullerScale);
     });
 
     // กล่องมวล 10 kg
-    const boxW = 70;
-    const boxH = 60;
+    const boxW = isCompact ? 56 : 70;
+    const boxH = isCompact ? 48 : 60;
     ctx.fillStyle = '#f59e0b';
     ctx.strokeStyle = '#b45309';
     ctx.lineWidth = 3;
@@ -247,12 +254,12 @@ export function renderNetForceCanvas() {
 
     ctx.fillStyle = '#334155';
     ctx.beginPath();
-    ctx.arc(boxX - 18, trackY - 3, 4.5, 0, Math.PI * 2);
-    ctx.arc(boxX + 18, trackY - 3, 4.5, 0, Math.PI * 2);
+    ctx.arc(boxX - boxW * 0.25, trackY - 3, 4, 0, Math.PI * 2);
+    ctx.arc(boxX + boxW * 0.25, trackY - 3, 4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px "Prompt", sans-serif';
+    ctx.font = (isCompact ? 'bold 12px' : 'bold 14px') + ' "Prompt", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('10 kg', boxX, trackY - boxH / 2);
 
@@ -260,24 +267,26 @@ export function renderNetForceCanvas() {
     const fLeft = getLeftForce();
     const fRight = getRightForce();
     const netF = fRight - fLeft;
-    const scale = 0.42;
-    const arrowY = trackY - boxH - 32;
+    const scale = isCompact ? 0.3 : 0.42;
+    const maxSideArrow = Math.min(165, w * 0.36);
+    const maxNetArrow = Math.min(190, w * 0.42);
+    const arrowY = trackY - boxH - (isCompact ? 26 : 32);
 
     if (fLeft > 0) {
-        drawVectorArrow(ctx, boxX, arrowY, boxX - Math.min(165, fLeft * scale + 24), arrowY, '#2563eb', 4, 'Fซ้าย = ' + fLeft + ' N', -15);
+        drawVectorArrow(ctx, boxX, arrowY, boxX - Math.min(maxSideArrow, fLeft * scale + 22), arrowY, '#2563eb', 4, 'Fซ้าย = ' + fLeft + ' N', -14);
     }
     if (fRight > 0) {
-        drawVectorArrow(ctx, boxX, arrowY, boxX + Math.min(165, fRight * scale + 24), arrowY, '#ea580c', 4, 'Fขวา = ' + fRight + ' N', -15);
+        drawVectorArrow(ctx, boxX, arrowY, boxX + Math.min(maxSideArrow, fRight * scale + 22), arrowY, '#ea580c', 4, 'Fขวา = ' + fRight + ' N', -14);
     }
 
-    const netArrowY = arrowY - 40;
+    const netArrowY = arrowY - (isCompact ? 34 : 40);
     if (netF !== 0) {
         const dir = netF > 0 ? 1 : -1;
-        const len = Math.min(190, Math.abs(netF) * scale + 28);
-        drawVectorArrow(ctx, boxX, netArrowY, boxX + dir * len, netArrowY, '#16a34a', 5, 'แรงลัพธ์ ΣF = ' + Math.abs(netF) + ' N', -15);
+        const len = Math.min(maxNetArrow, Math.abs(netF) * scale + 26);
+        drawVectorArrow(ctx, boxX, netArrowY, boxX + dir * len, netArrowY, '#16a34a', 5, 'แรงลัพธ์ ΣF = ' + Math.abs(netF) + ' N', -14);
     } else if (fLeft > 0 || fRight > 0) {
         ctx.fillStyle = '#15803d';
-        ctx.font = 'bold 13px "Prompt", sans-serif';
+        ctx.font = (isCompact ? 'bold 12px' : 'bold 13px') + ' "Prompt", sans-serif';
         ctx.fillText('ΣF = 0 N (แรงสมดุล)', boxX, netArrowY);
     }
 }

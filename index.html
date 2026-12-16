@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MotionLab Basic — ห้องทดลองแรงและการเคลื่อนที่ (ม.ต้น)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+    <!-- แถบส่วนหัว (Header Bar) -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand-group">
+                <div class="brand-icon">⚡</div>
+                <div>
+                    <div class="brand-title">MotionLab Basic: ห้องทดลองแรงและการเคลื่อนที่ (ม.ต้น)</div>
+                    <div class="brand-subtitle">สื่อการเรียนรู้เชิงโต้ตอบ บูรณาการกฎการเคลื่อนที่ของนิวตันทั้ง 3 ข้อ</div>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <nav class="tab-nav" role="tablist">
+                    <button id="tab-btn-1" class="tab-btn active" onclick="switchTab(1)">1. แรงลัพธ์ &amp; กฎนิวตัน 1–2</button>
+                    <button id="tab-btn-2" class="tab-btn" onclick="switchTab(2)">2. สเกลาร์ vs เวกเตอร์</button>
+                    <button id="tab-btn-3" class="tab-btn" onclick="switchTab(3)">3. กฎนิวตันครบ 3 ข้อ</button>
+                </nav>
+                <button class="btn-law-guide" onclick="openLawModal()">
+                    <span>📖</span> <span>สรุปกฎฟิสิกส์ทั้งหมด</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- พื้นที่เนื้อหาหลัก (Main Content) -->
+    <main class="main-container">
+
+        <!-- ===================================================================== -->
+        <!-- ฐานที่ 1: สนามประลองแรงลัพธ์ (Net Force Arena — กฎนิวตันข้อที่ 1 & 2) -->
+        <!-- ===================================================================== -->
+        <section id="tab-panel-1" class="tab-panel active">
+            <div class="status-header-grid">
+                <div id="nf-status-card" class="card status-banner balanced">
+                    <div>
+                        <div class="status-label">สถานะของแรงกระทำ (มวลกล่อง m = 10 kg)</div>
+                        <div id="nf-status-title" class="status-title" style="color: #047857;">⚖️ แรงสมดุล (ΣF = 0 N)</div>
+                        <div id="nf-status-desc" class="status-desc">แรงฝั่งซ้ายเท่ากับแรงฝั่งขวา วัตถุจึงรักษาสภาพการเคลื่อนที่เดิม</div>
+                    </div>
+                    <div class="net-force-badge">
+                        <div style="font-size: 0.72rem; color: #64748b; font-weight: 600;">แรงลัพธ์ (ΣF)</div>
+                        <div id="nf-net-val" class="val" style="color: #047857;">0 N</div>
+                    </div>
+                </div>
+
+                <div class="card telemetry-box">
+                    <div class="telemetry-item">
+                        <div class="lbl">ความเร่ง (a)</div>
+                        <div id="nf-acc-val" class="num" style="color: #7e22ce;">0.0 <span class="unit">m/s²</span></div>
+                    </div>
+                    <div class="divider-v"></div>
+                    <div class="telemetry-item">
+                        <div class="lbl">อัตราเร็ว (v)</div>
+                        <div id="nf-vel-val" class="num" style="color: #0284c7;">0.0 <span class="unit">m/s</span></div>
+                    </div>
+                    <div class="divider-v"></div>
+                    <div class="telemetry-item">
+                        <div class="lbl">ตำแหน่ง (x)</div>
+                        <div id="nf-pos-val" class="num" style="color: #4338ca;">0.0 <span class="unit">m</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- หน้าจอจำลองแรงลัพธ์ (Canvas) -->
+            <div class="canvas-card">
+                <div class="canvas-stage">
+                    <canvas id="netForceCanvas"></canvas>
+                </div>
+                <div class="control-bar">
+                    <span style="font-size: 0.82rem; color: #cbd5e1;">🧊 พื้นรางลื่นไร้แรงเสียดทาน • มวลกล่อง m = 10 kg</span>
+                    <div style="display: flex; gap: 8px;">
+                        <button id="nf-go-btn" class="btn btn-green" onclick="toggleNetForceRun()">
+                            <span id="nf-go-icon">▶</span> <span id="nf-go-label">เริ่มเคลื่อนที่ (Go!)</span>
+                        </button>
+                        <button class="btn btn-slate" onclick="resetNetForce()">↺ รีเซ็ต (Reset)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- การ์ดกฎข้อที่ 1 และ 2 แบบเรืองแสงอัตโนมัติ (Live Law Highlighting) -->
+            <div class="grid-2">
+                <div id="nf-law1-card" class="law-card active-green">
+                    <div class="law-card-top">
+                        <span class="law-tag">กฎข้อที่ 1 ของนิวตัน (กฎความเฉื่อย)</span>
+                        <span id="nf-law1-pill" class="law-status-pill">● กำลังทำงาน (ΣF = 0)</span>
+                    </div>
+                    <div class="law-formula">ΣF = 0 N &nbsp;→&nbsp; a = 0 m/s²</div>
+                    <div id="nf-law1-desc" class="law-desc">
+                        แรงสมดุล: เมื่อแรงลัพธ์เป็นศูนย์ วัตถุที่หยุดนิ่งจะหยุดนิ่งตลอดไป หรือหากกำลังเคลื่อนที่จะเคลื่อนที่ด้วยความเร็วคงที่
+                    </div>
+                </div>
+
+                <div id="nf-law2-card" class="law-card">
+                    <div class="law-card-top">
+                        <span class="law-tag">กฎข้อที่ 2 ของนิวตัน (กฎความเร่ง)</span>
+                        <span id="nf-law2-pill" class="law-status-pill">○ รอแรงลัพธ์ ≠ 0</span>
+                    </div>
+                    <div id="nf-law2-formula" class="law-formula">ΣF = m × a &nbsp;→&nbsp; a = 0 / 10 kg = 0.0 m/s²</div>
+                    <div id="nf-law2-desc" class="law-desc">
+                        เมื่อมีแรงลัพธ์ที่ไม่เป็นศูนย์มากระทำ วัตถุจะเคลื่อนที่ด้วยความเร่งในทิศทางเดียวกับแรงลัพธ์
+                    </div>
+                </div>
+            </div>
+
+            <!-- แผงควบคุมการเพิ่ม/ลดแรง ฝั่งซ้าย vs ฝั่งขวา -->
+            <div class="grid-2">
+                <div class="team-panel-left">
+                    <div class="team-header" style="color: #1e3a8a;">
+                        <span>🔵 ฝั่งซ้าย (ทีมสีน้ำเงิน ◀)</span>
+                        <span id="nf-left-total" style="background: #2563eb; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 0.85rem;">0 N</span>
+                    </div>
+                    <div class="grid-3">
+                        <div class="puller-box">
+                            <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยเล็ก</div>
+                            <div class="puller-mag" style="color: #1d4ed8;">10 N</div>
+                            <div class="stepper">
+                                <button class="step-btn step-minus" onclick="updateForce('left', 10, -1)">-</button>
+                                <span id="cnt-left-10" style="font-weight: 800; min-width: 16px;">0</span>
+                                <button class="step-btn step-plus-left" onclick="updateForce('left', 10, 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="puller-box">
+                            <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยกลาง</div>
+                            <div class="puller-mag" style="color: #1d4ed8;">20 N</div>
+                            <div class="stepper">
+                                <button class="step-btn step-minus" onclick="updateForce('left', 20, -1)">-</button>
+                                <span id="cnt-left-20" style="font-weight: 800; min-width: 16px;">0</span>
+                                <button class="step-btn step-plus-left" onclick="updateForce('left', 20, 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="puller-box">
+                            <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยใหญ่</div>
+                            <div class="puller-mag" style="color: #1d4ed8;">50 N</div>
+                            <div class="stepper">
+                                <button class="step-btn step-minus" onclick="updateForce('left', 50, -1)">-</button>
+                                <span id="cnt-left-50" style="font-weight: 800; min-width: 16px;">0</span>
+                                <button class="step-btn step-plus-left" onclick="updateForce('left', 50, 1)">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="team-panel-right">
+                    <div class="team-header" style="color: #7c2d12;">
+                        <span>🟠 ฝั่งขวา (ทีมสีส้มแดง ▶)</span>
+                        <span id="nf-right-total" style="background: #ea580c; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 0.85rem;">0 N</span>
+                    </div>
+                    <div class="grid-3">
+                        <div class="puller-box">
+                            <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยเล็ก</div>
+                            <div class="puller-mag" style="color: #c2410c;">10 N</div>
+                            <div class="stepper">
+                                <button class="step-btn step-minus" onclick="updateForce('right', 10, -1)">-</button>
+                                <span id="cnt-right-10" style="font-weight: 800; min-width: 16px;">0</span>
+                                <button class="step-btn step-plus-right" onclick="updateForce('right', 10, 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="puller-box">
+                            <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยกลาง</div>
+                            <div class="puller-mag" style="color: #c2410c;">20 N</div>
+                            <div class="stepper">
+                                <button class="step-btn step-minus" onclick="updateForce('right', 20, -1)">-</button>
+                                <span id="cnt-right-20" style="font-weight: 800; min-width: 16px;">0</span>
+                                <button class="step-btn step-plus-right" onclick="updateForce('right', 20, 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="puller-box">
+                            <div style="font-size: 0.72rem; color: #64748b;">ตัวช่วยใหญ่</div>
+                            <div class="puller-mag" style="color: #c2410c;">50 N</div>
+                            <div class="stepper">
+                                <button class="step-btn step-minus" onclick="updateForce('right', 50, -1)">-</button>
+                                <span id="cnt-right-50" style="font-weight: 800; min-width: 16px;">0</span>
+                                <button class="step-btn step-plus-right" onclick="updateForce('right', 50, 1)">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- คำถามตรวจสอบความเข้าใจท้ายฐานที่ 1 -->
+            <div class="quiz-box">
+                <div style="font-size: 0.76rem; font-weight: 700; color: #4338ca;">🧠 ทดสอบความเข้าใจ (Quick-Check) • ฐานที่ 1</div>
+                <div class="quiz-question">
+                    คำถาม: ถ้าฝั่งซ้ายออกแรงดึง 50 N และฝั่งขวาออกแรงดึง 30 N กล่องมวล 10 kg จะเคลื่อนที่ไปทางใด และมีความเร่งเท่าใด?
+                </div>
+                <div class="grid-3">
+                    <button id="q1-opt-A" class="quiz-opt q1-btn" onclick="checkQuiz(1, 'A')">ก. ไปทางขวา ด้วยความเร่ง 8.0 m/s²</button>
+                    <button id="q1-opt-B" class="quiz-opt q1-btn" onclick="checkQuiz(1, 'B')">ข. ไปทางซ้าย ด้วยความเร่ง 2.0 m/s²</button>
+                    <button id="q1-opt-C" class="quiz-opt q1-btn" onclick="checkQuiz(1, 'C')">ค. หยุดนิ่ง ไม่เคลื่อนที่ (a = 0 m/s²)</button>
+                </div>
+                <div id="q1-feedback" class="quiz-feedback"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ฐานที่ 2: แผนที่นักสำรวจ (Distance vs Displacement — สเกลาร์ vs เวกเตอร์) -->
+        <!-- ===================================================================== -->
+        <section id="tab-panel-2" class="tab-panel">
+            <!-- แถบเลือกภารกิจท้าทาย -->
+            <div class="card" style="border-color: #c7d2fe;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1;">
+                        <span style="background: #4f46e5; color: #fff; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 8px;">🎯 ภารกิจท้าทาย</span>
+                        <select id="map-mission-select" onchange="selectMission()" style="padding: 7px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-family: inherit; font-size: 0.85rem; font-weight: 600; background: #f8fafc; max-width: 100%;">
+                            <option value="1">ภารกิจที่ 1: เดินทางจากบ้าน 🏠 ไปถึงโรงเรียน 🏫</option>
+                            <option value="2">ภารกิจที่ 2: เดินให้ได้ระยะทางอย่างน้อย 80 m แต่การกระจัดเป็น 0 m</option>
+                            <option value="3">ภารกิจที่ 3: เดินแนวตั้งฉาก (30 m + 40 m) ให้ได้ขนาดการกระจัด 50.0 m</option>
+                        </select>
+                    </div>
+                    <div id="map-mission-badge" style="padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #f1f5f9; color: #475569;">
+                        ⏳ กำลังปฏิบัติภารกิจ...
+                    </div>
+                </div>
+                <p style="font-size: 0.8rem; color: #64748b; margin-top: 8px;">
+                    คำแนะนำ: คลิกช่องบนแผนที่ที่อยู่ติดกับตัวละคร 🚶 หรือกดปุ่มลูกศรเพื่อเดิน (1 ช่อง = 10 m) • ห้ามเดินผ่านสิ่งกีดขวาง 🌲/🌊
+                </p>
+            </div>
+
+            <div class="map-layout-grid">
+                <!-- แผนที่ตารางกริด 8x6 -->
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                        <div style="display: flex; gap: 12px;">
+                            <span style="color: #2563eb; font-weight: 700;">┄┄ ระยะทาง (s)</span>
+                            <span style="color: #dc2626; font-weight: 700;">──▶ การกระจัด (<span class="vec">s</span>)</span>
+                        </div>
+                        <span style="font-weight: 700; color: #334155;">ตาราง 8×6 (1 ช่อง = 10 m)</span>
+                    </div>
+
+                    <div class="canvas-stage map-stage">
+                        <canvas id="mapCanvas" style="cursor: pointer;"></canvas>
+                    </div>
+
+                    <div class="dpad-wrapper">
+                        <div class="dpad-grid">
+                            <div></div>
+                            <button class="dpad-btn" onclick="moveExplorer(0, -1)" title="ขึ้น">▲</button>
+                            <div></div>
+                            <button class="dpad-btn" onclick="moveExplorer(-1, 0)" title="ซ้าย">◀</button>
+                            <button class="dpad-btn" onclick="moveExplorer(0, 1)" title="ลง">▼</button>
+                            <button class="dpad-btn" onclick="moveExplorer(1, 0)" title="ขวา">▶</button>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                            <button class="btn" style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;" onclick="undoExplorerStep()">
+                                ↩ ย้อนกลับ 1 ก้าว
+                            </button>
+                            <button class="btn btn-slate" onclick="resetExplorer()">
+                                ↺ ล้างเส้นทาง / เริ่มใหม่
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- แผงแสดงค่าเปรียบเทียบสเกลาร์ vs เวกเตอร์ -->
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div class="grid-2">
+                        <div class="metric-card-blue">
+                            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: #1d4ed8;">
+                                <span>ปริมาณสเกลาร์</span>
+                                <span>s</span>
+                            </div>
+                            <div style="font-size: 0.85rem; font-weight: 600; margin-top: 2px;">ระยะทางรวม</div>
+                            <div id="map-dist-val" style="font-size: 1.65rem; font-weight: 800; color: #1d4ed8; margin: 2px 0;">0 <span style="font-size: 0.85rem; font-weight: 500;">m</span></div>
+                            <div style="font-size: 0.72rem; color: #475569;">บอกเฉพาะ <strong>ขนาด</strong></div>
+                        </div>
+
+                        <div class="metric-card-red">
+                            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: #b91c1c;">
+                                <span>ปริมาณเวกเตอร์</span>
+                                <span><span class="vec">s</span></span>
+                            </div>
+                            <div style="font-size: 0.85rem; font-weight: 600; margin-top: 2px;">ขนาดการกระจัด</div>
+                            <div id="map-disp-val" style="font-size: 1.65rem; font-weight: 800; color: #dc2626; margin: 2px 0;">0.0 <span style="font-size: 0.85rem; font-weight: 500;">m</span></div>
+                            <div id="map-disp-dir" style="font-size: 0.72rem; color: #b91c1c; font-weight: 600;">ทิศ: อยู่ที่จุดเริ่มต้น</div>
+                        </div>
+                    </div>
+
+                    <!-- นาฬิกาจับเวลา -->
+                    <div class="card" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px;">
+                        <div>
+                            <div style="font-size: 0.82rem; font-weight: 700;">⏱️ เวลาในการเดินทาง (t)</div>
+                            <div style="font-size: 0.72rem; color: #64748b;">เริ่มจับเวลาอัตโนมัติเมื่อก้าวแรก</div>
+                        </div>
+                        <div id="map-time-val" style="font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums;">0.0 <span style="font-size: 0.85rem; font-weight: 500; color: #64748b;">s</span></div>
+                    </div>
+
+                    <!-- เปรียบเทียบ อัตราเร็วเฉลี่ย vs ความเร็วเฉลี่ย -->
+                    <div class="grid-2">
+                        <div class="card" style="border: 2px solid #bfdbfe; padding: 12px;">
+                            <div style="font-size: 0.78rem; font-weight: 700; color: #1d4ed8;">อัตราเร็วเฉลี่ย (สเกลาร์)</div>
+                            <div id="map-speed-val" style="font-size: 1.35rem; font-weight: 800; color: #2563eb; margin-top: 2px;">0.00 <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span></div>
+                            <div id="map-speed-formula" class="formula-pill" style="background: #eff6ff; color: #1e40af;">v = s / t = 0 / 0.0</div>
+                        </div>
+
+                        <div class="card" style="border: 2px solid #fecaca; padding: 12px;">
+                            <div style="font-size: 0.78rem; font-weight: 700; color: #b91c1c;">ความเร็วเฉลี่ย (เวกเตอร์)</div>
+                            <div id="map-vel-val" style="font-size: 1.35rem; font-weight: 800; color: #dc2626; margin-top: 2px;">0.00 <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span></div>
+                            <div id="map-vel-formula" class="formula-pill" style="background: #fef2f2; color: #991b1b;"><span class="vec">v</span> = <span class="vec">s</span> / t = 0.0 / 0.0</div>
+                        </div>
+                    </div>
+
+                    <div style="background: #1e293b; color: #e2e8f0; border-radius: 12px; padding: 10px 14px; font-size: 0.78rem; display: flex; justify-content: space-between;">
+                        <span>🏠 บ้าน: <strong>(1, 4)</strong></span>
+                        <span>🚶 ปัจจุบัน: <strong id="map-curr-coord" style="color: #fde047;">(1, 4)</strong></span>
+                        <span>🏫 โรงเรียน: <strong style="color: #6ee7b7;">(6, 1)</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- คำถามตรวจสอบความเข้าใจท้ายฐานที่ 2 -->
+            <div class="quiz-box">
+                <div style="font-size: 0.76rem; font-weight: 700; color: #4338ca;">🧠 ทดสอบความเข้าใจ (Quick-Check) • ฐานที่ 2</div>
+                <div class="quiz-question">
+                    คำถาม: นักเรียนเดินไปทางทิศตะวันออก 30 m แล้วเลี้ยวขึ้นไปทางทิศเหนืออีก 40 m ขนาดของการกระจัด (<span class="vec">s</span>) จะมีค่าเท่าใด?
+                </div>
+                <div class="grid-3">
+                    <button id="q2-opt-A" class="quiz-opt q2-btn" onclick="checkQuiz(2, 'A')">ก. 70.0 m (เท่ากับระยะทางรวม)</button>
+                    <button id="q2-opt-B" class="quiz-opt q2-btn" onclick="checkQuiz(2, 'B')">ข. 50.0 m (ตามทฤษฎีบทพีทาโกรัส √(30² + 40²))</button>
+                    <button id="q2-opt-C" class="quiz-opt q2-btn" onclick="checkQuiz(2, 'C')">ค. 10.0 m (นำ 40 m ลบด้วย 30 m)</button>
+                </div>
+                <div id="q2-feedback" class="quiz-feedback"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ฐานที่ 3: ห้องทดลองอวกาศ (Push & Glide — กฎนิวตันครบทั้ง 3 ข้อ) -->
+        <!-- ===================================================================== -->
+        <section id="tab-panel-3" class="tab-panel">
+            <!-- มาตรวัด Real-time 4 ค่า -->
+            <div class="grid-4">
+                <div class="card telemetry-item">
+                    <div class="lbl">แรงผลักสุทธิ (F)</div>
+                    <div id="pg-force-val" class="num" style="color: #ea580c;">0 <span class="unit">N</span></div>
+                </div>
+                <div class="card telemetry-item">
+                    <div class="lbl">มวลของยาน (m)</div>
+                    <div id="pg-mass-val" class="num" style="color: #4f46e5;">1 <span class="unit">kg</span></div>
+                </div>
+                <div class="card telemetry-item">
+                    <div class="lbl">ความเร่ง (a = F / m)</div>
+                    <div id="pg-acc-val" class="num" style="color: #7e22ce;">0.0 <span class="unit">m/s²</span></div>
+                </div>
+                <div class="card telemetry-item">
+                    <div class="lbl">ความเร็ว (<span class="vec">v</span>)</div>
+                    <div id="pg-vel-val" class="num" style="color: #0284c7;">0.0 <span class="unit">m/s</span></div>
+                </div>
+            </div>
+
+            <!-- หน้าจออวกาศไร้แรงเสียดทาน (Canvas) -->
+            <div class="canvas-card" style="border: 2px solid #334155;">
+                <div class="canvas-stage space-stage">
+                    <canvas id="spaceCanvas"></canvas>
+                </div>
+                <div style="background: #1e293b; border-top: 1px solid #334155; padding: 10px 16px; text-align: center;">
+                    <span id="pg-dynamic-text" style="font-size: 0.85rem; font-weight: 600; color: #7dd3fc;">
+                        🛑 ยานอวกาศหยุดนิ่ง (v = 0 m/s) — ลองกดปุ่ม "ผลักไปทางขวา (▶)" ค้างไว้แล้วปล่อยมือ!
+                    </span>
+                </div>
+            </div>
+
+            <!-- แผงควบคุมการผลักและการปรับมวล -->
+            <div class="grid-2">
+                <div class="card">
+                    <div style="font-size: 0.78rem; font-weight: 600; color: #64748b; text-align: center; margin-bottom: 10px;">
+                        กดปุ่มค้างไว้เพื่อจุดไอพ่นออกแรง 20 N (ปล่อยมือเมื่อต้องการหยุดออกแรง)
+                    </div>
+                    <div class="grid-3">
+                        <button id="pg-push-left" class="hold-btn btn-blue">
+                            <span style="font-size: 1.15rem;">◀ 🔥</span>
+                            <span>ผลักไปทางซ้าย (◀)</span>
+                        </button>
+                        <button class="hold-btn" style="background: #e2e8f0; color: #1e293b;" onclick="stopSpacecraft()">
+                            <span style="font-size: 1.15rem;">⏹</span>
+                            <span>หยุดยาน / รีเซ็ต</span>
+                        </button>
+                        <button id="pg-push-right" class="hold-btn btn-orange">
+                            <span style="font-size: 1.15rem;">🔥 ▶</span>
+                            <span>ผลักไปทางขวา (▶)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div style="font-size: 0.78rem; font-weight: 600; color: #64748b; margin-bottom: 10px;">
+                        เลือกมวลของยาน (ความเฉื่อย m):
+                    </div>
+                    <div class="grid-3">
+                        <button id="mass-btn-1" class="mass-btn active" onclick="setSpaceMass(1)">เบา<br><span style="font-size: 1rem;">1 kg</span></button>
+                        <button id="mass-btn-2" class="mass-btn" onclick="setSpaceMass(2)">ปานกลาง<br><span style="font-size: 1rem;">2 kg</span></button>
+                        <button id="mass-btn-4" class="mass-btn" onclick="setSpaceMass(4)">หนัก<br><span style="font-size: 1rem;">4 kg</span></button>
+                    </div>
+                    <div style="font-size: 0.74rem; color: #64748b; margin-top: 8px;">
+                        *สังเกตค่าความเร่ง a = F / m เมื่อเปลี่ยนมวลของยาน
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live 3-Law Status Strip -->
+            <div class="grid-3">
+                <div id="pg-law1-card" class="law-card active-green">
+                    <div class="law-card-top">
+                        <span class="law-tag">กฎข้อที่ 1 (ΣF = 0)</span>
+                        <span id="pg-law1-pill" class="law-status-pill">● ทำงานอยู่</span>
+                    </div>
+                    <div class="law-formula" style="font-size: 0.9rem;">กฎของความเฉื่อย</div>
+                    <div id="pg-law1-text" class="law-desc">
+                        ปล่อยมือแล้ว (F = 0 N): ยานรักษาสภาพการเคลื่อนที่เดิม (หยุดนิ่งหรือเคลื่อนที่ด้วยความเร็วคงที่)
+                    </div>
+                </div>
+
+                <div id="pg-law2-card" class="law-card">
+                    <div class="law-card-top">
+                        <span class="law-tag">กฎข้อที่ 2 (F = m × a)</span>
+                        <span id="pg-law2-pill" class="law-status-pill">○ รอการกดผลัก</span>
+                    </div>
+                    <div class="law-formula" style="font-size: 0.9rem;">กฎของความเร่ง</div>
+                    <div id="pg-law2-text" class="law-desc">
+                        a = F / m = 0 / 1 = 0.0 m/s² (มวลมากจะเร่งได้ช้ากว่ามวลเบา)
+                    </div>
+                </div>
+
+                <div id="pg-law3-card" class="law-card">
+                    <div class="law-card-top">
+                        <span class="law-tag">กฎข้อที่ 3 (F_กิริยา = -F_ปฏิกิริยา)</span>
+                        <span id="pg-law3-pill" class="law-status-pill">○ รอจุดไอพ่น</span>
+                    </div>
+                    <div class="law-formula" style="font-size: 0.9rem;">แรงกิริยา = แรงปฏิกิริยา</div>
+                    <div id="pg-law3-text" class="law-desc">
+                        ยานพ่นก๊าซไปด้านหนึ่ง (แรงกิริยา 20 N) ก๊าซจึงดันยานไปทิศตรงข้าม (แรงปฏิกิริยา 20 N)
+                    </div>
+                </div>
+            </div>
+
+            <!-- คำถามตรวจสอบความเข้าใจท้ายฐานที่ 3 -->
+            <div class="quiz-box">
+                <div style="font-size: 0.76rem; font-weight: 700; color: #4338ca;">🧠 ทดสอบความเข้าใจ (Quick-Check) • ฐานที่ 3</div>
+                <div class="quiz-question">
+                    คำถาม: ขณะยานอวกาศกำลังเคลื่อนที่ด้วยความเร็ว 10 m/s ในอวกาศที่ไร้แรงต้าน แล้วนักบินปิดเครื่องยนต์ (F = 0 N) ยานอวกาศจะเป็นอย่างไร?
+                </div>
+                <div class="grid-3">
+                    <button id="q3-opt-A" class="quiz-opt q3-btn" onclick="checkQuiz(3, 'A')">ก. ค่อยๆ ช้าลงจนหยุดนิ่งเพราะไม่มีแรงผลัก</button>
+                    <button id="q3-opt-B" class="quiz-opt q3-btn" onclick="checkQuiz(3, 'B')">ข. เคลื่อนที่ต่อไปด้วยความเร็ว 10 m/s คงที่ (กฎข้อที่ 1)</button>
+                    <button id="q3-opt-C" class="quiz-opt q3-btn" onclick="checkQuiz(3, 'C')">ค. เคลื่อนที่เร็วขึ้นเรื่อยๆ เพราะแรงปฏิกิริยา</button>
+                </div>
+                <div id="q3-feedback" class="quiz-feedback"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- หน้าต่างคู่มือสรุปกฎฟิสิกส์ทั้งหมด (Law Reference Modal) -->
+    <!-- ===================================================================== -->
+    <div id="law-modal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h2 style="font-size: 1.15rem; font-weight: 700;">📖 คู่มือสรุปกฎฟิสิกส์และสูตรพื้นฐาน (ม.ต้น)</h2>
+                    <div style="font-size: 0.78rem; color: #64748b;">สาระวิทยาศาสตร์กายภาพ: แรงและการเคลื่อนที่เบื้องต้น</div>
+                </div>
+                <button class="close-btn" onclick="closeLawModal()" aria-label="ปิด">✕</button>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+                <h3 style="font-size: 0.95rem; font-weight: 700; color: #1e40af;">1. กฎการเคลื่อนที่ของเซอร์ไอแซก นิวตัน (Newton's Laws of Motion)</h3>
+
+                <div style="background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 12px; padding: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-weight: 700; color: #065f46; font-size: 0.88rem;">
+                        <span>กฎข้อที่ 1: กฎของความเฉื่อย (Law of Inertia)</span>
+                        <span style="background: #059669; color: #fff; padding: 2px 8px; border-radius: 6px;">ΣF = 0</span>
+                    </div>
+                    <p style="font-size: 0.82rem; color: #064e3b; margin-top: 6px;">
+                        "วัตถุจะรักษาสภาพหยุดนิ่ง หรือสภาพการเคลื่อนที่อย่างสม่ำเสมอในแนวเส้นตรง (ความเร็วคงที่) นอกจากจะมีแรงลัพธ์ที่ไม่เป็นศูนย์มากระทำ"
+                    </p>
+                </div>
+
+                <div style="background: #fff7ed; border: 1px solid #fdba74; border-radius: 12px; padding: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-weight: 700; color: #9a3412; font-size: 0.88rem;">
+                        <span>กฎข้อที่ 2: กฎของความเร่ง (Law of Acceleration)</span>
+                        <span style="background: #ea580c; color: #fff; padding: 2px 8px; border-radius: 6px;">ΣF = m × a</span>
+                    </div>
+                    <p style="font-size: 0.82rem; color: #7c2d12; margin-top: 6px;">
+                        "เมื่อมีแรงลัพธ์ที่ไม่เป็นศูนย์มากระทำต่อวัตถุ จะทำให้วัตถุเกิดความเร่งในทิศทางเดียวกับแรงลัพธ์ โดย a = ΣF / m (หน่วย: m/s²)"
+                    </p>
+                </div>
+
+                <div style="background: #f0f9ff; border: 1px solid #7dd3fc; border-radius: 12px; padding: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-weight: 700; color: #075985; font-size: 0.88rem;">
+                        <span>กฎข้อที่ 3: กฎของแรงกิริยา-แรงปฏิกิริยา (Action - Reaction)</span>
+                        <span style="background: #0284c7; color: #fff; padding: 2px 8px; border-radius: 6px;">F_กิริยา = -F_ปฏิกิริยา</span>
+                    </div>
+                    <p style="font-size: 0.82rem; color: #0c4a6e; margin-top: 6px;">
+                        "ทุกแรงกิริยา (Action) ย่อมมีแรงปฏิกิริยา (Reaction) ที่มีขนาดเท่ากันแต่มีทิศทางตรงกันข้ามเสมอ และกระทำต่อวัตถุคนละก้อน"
+                    </p>
+                </div>
+
+                <h3 style="font-size: 0.95rem; font-weight: 700; color: #3730a3; margin-top: 4px;">2. ตารางเปรียบเทียบปริมาณสเกลาร์ vs ปริมาณเวกเตอร์</h3>
+                <table class="summary-table">
+                    <thead>
+                        <tr>
+                            <th>หัวข้อเปรียบเทียบ</th>
+                            <th style="color: #1d4ed8;">ปริมาณสเกลาร์ (Scalar)</th>
+                            <th style="color: #b91c1c;">ปริมาณเวกเตอร์ (Vector)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>นิยาม</strong></td>
+                            <td>บอกเฉพาะ <strong>ขนาด</strong> เพียงอย่างเดียว</td>
+                            <td>ต้องบอกทั้ง <strong>ขนาดและทิศทาง</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>ความยาวการเคลื่อนที่</strong></td>
+                            <td><strong>ระยะทาง (s)</strong>: ความยาวตามเส้นทางจริง (m)</td>
+                            <td><strong>การกระจัด (<span class="vec">s</span>)</strong>: เส้นตรงจากจุดเริ่มต้นไปจุดสุดท้าย (m)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>อัตราการเคลื่อนที่</strong></td>
+                            <td><strong>อัตราเร็วเฉลี่ย:</strong> v = s / t (m/s)</td>
+                            <td><strong>ความเร็วเฉลี่ย:</strong> <span class="vec">v</span> = <span class="vec">s</span> / t (m/s)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>ปริมาณอื่นที่เกี่ยวข้อง</strong></td>
+                            <td>เวลา (t), มวล (m), อัตราเร็ว</td>
+                            <td>แรง (<span class="vec">F</span>), ความเร่ง (<span class="vec">a</span>), น้ำหนัก (<span class="vec">W</span>)</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="text-align: right; margin-top: 6px;">
+                    <button class="btn btn-slate" onclick="closeLawModal()">เข้าใจแล้ว กลับสู่ห้องทดลอง</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        MotionLab Basic • สื่อการเรียนรู้เชิงโต้ตอบรายวิชาวิทยาศาสตร์ (ฟิสิกส์ ม.ต้น) เรื่อง แรงและการเคลื่อนที่เบื้องต้น
+    </footer>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

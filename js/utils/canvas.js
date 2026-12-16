@@ -1,0 +1,83 @@
+// =========================================================================
+// เครื่องมือช่วยวาดบน Canvas (High-DPI Setup, สี่เหลี่ยมมุมมน, ลูกศรเวกเตอร์)
+// =========================================================================
+
+export function setupCanvas(canvas) {
+    if (!canvas || !canvas.parentElement) return null;
+    const parent = canvas.parentElement;
+    const cssWidth = parent.clientWidth > 0 ? parent.clientWidth : 640;
+    const cssHeight = parent.clientHeight > 0 ? parent.clientHeight : 300;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (canvas.width !== Math.round(cssWidth * dpr) || canvas.height !== Math.round(cssHeight * dpr)) {
+        canvas.width = Math.round(cssWidth * dpr);
+        canvas.height = Math.round(cssHeight * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, width: cssWidth, height: cssHeight };
+}
+
+export function fillRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+export function drawVectorArrow(ctx, fromX, fromY, toX, toY, color, lineWidth, label, labelOffsetY) {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const length = Math.hypot(dx, dy);
+    if (length < 4) return;
+
+    const headlen = Math.min(13, length * 0.38);
+    const angle = Math.atan2(dy, dx);
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(fromX, fromY);
+    ctx.lineTo(toX - headlen * 0.55 * Math.cos(angle), toY - headlen * 0.55 * Math.sin(angle));
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(toX, toY);
+    ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+
+    if (label) {
+        const midX = (fromX + toX) / 2;
+        const midY = (fromY + toY) / 2 + (labelOffsetY || -14);
+        ctx.font = 'bold 12px "Prompt", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const padX = 7;
+        const textW = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        fillRoundRect(ctx, midX - textW / 2 - padX, midY - 10, textW + padX * 2, 20, 6);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.fillText(label, midX, midY);
+    }
+    ctx.restore();
+}

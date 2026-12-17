@@ -1,7 +1,7 @@
 // =========================================================================
 // ฐานที่ 2: แผนที่นักสำรวจ (Distance vs Displacement — สเกลาร์ vs เวกเตอร์)
 // =========================================================================
-import { setupCanvas, drawVectorArrow } from '../utils/canvas.js';
+import { setupCanvas, fillRoundRect, drawVectorArrow } from '../utils/canvas.js';
 
 const mapState = {
     cols: 8,
@@ -15,42 +15,125 @@ const mapState = {
     path: [{ x: 1, y: 4 }],
     mission: 1,
     elapsedTime: 0,
-    isTimerRunning: false
+    isTimerRunning: false,
+    missionPassed: false,
+    walkSpeed: 10, // m/s (1 ช่อง = 10 m)
+    showTriangle: true,
+    anim: null, // { from: {x, y}, to: {x, y}, progress: 0..1 }
+    moveQueue: [],
+    facingRight: true
 };
 
 function isObstacle(x, y) {
     return mapState.obstacles.some(o => o.x === x && o.y === y);
 }
 
-export function moveExplorer(dx, dy) {
+function getPlannedEndPos() {
+    let pt = mapState.anim
+        ? { x: mapState.anim.to.x, y: mapState.anim.to.y }
+        : { ...mapState.path[mapState.path.length - 1] };
+    for (const q of mapState.moveQueue) {
+        pt = { x: pt.x + q.dx, y: pt.y + q.dy };
+    }
+    return pt;
+}
+
+function getVisualState() {
+    const last = mapState.path[mapState.path.length - 1];
+    if (mapState.anim) {
+        const p = mapState.anim.progress;
+        return {
+            x: mapState.anim.from.x + (mapState.anim.to.x - mapState.anim.from.x) * p,
+            y: mapState.anim.from.y + (mapState.anim.to.y - mapState.anim.from.y) * p,
+            distance: (mapState.path.length - 1 + p) * 10,
+            isMoving: true,
+            bob: Math.abs(Math.sin(p * Math.PI * 2)) * 4
+        };
+    }
+    return {
+        x: last.x,
+        y: last.y,
+        distance: (mapState.path.length - 1) * 10,
+        isMoving: false,
+        bob: 0
+    };
+}
+
+function startStepAnim(dx, dy) {
     const curr = mapState.path[mapState.path.length - 1];
     const nx = curr.x + dx;
     const ny = curr.y + dy;
+    if (nx < 0 || nx >= mapState.cols || ny < 0 || ny >= mapState.rows) return false;
+    if (isObstacle(nx, ny)) return false;
+
+    if (dx > 0) mapState.facingRight = true;
+    else if (dx < 0) mapState.facingRight = false;
+
+    mapState.anim = {
+        from: { x: curr.x, y: curr.y },
+        to: { x: nx, y: ny },
+        progress: 0
+    };
+    return true;
+}
+
+export function setExplorerSpeed(speed) {
+    mapState.walkSpeed = speed;
+    [5, 10, 20].forEach(s => {
+        const btn = document.getElementById('map-spd-' + s);
+        if (btn) btn.classList.toggle('active', s === speed);
+    });
+}
+
+export function toggleMapTriangle() {
+    mapState.showTriangle = !mapState.showTriangle;
+    const btn = document.getElementById('map-tri-btn');
+    if (btn) btn.classList.toggle('active', mapState.showTriangle);
+    renderMapCanvas();
+}
+
+export function moveExplorer(dx, dy) {
+    const end = getPlannedEndPos();
+    const nx = end.x + dx;
+    const ny = end.y + dy;
 
     if (nx < 0 || nx >= mapState.cols || ny < 0 || ny >= mapState.rows) return;
     if (isObstacle(nx, ny)) return;
 
-    if (!mapState.isTimerRunning) {
+    if (!mapState.isTimerRunning && !mapState.missionPassed) {
         mapState.isTimerRunning = true;
     }
 
-    mapState.path.push({ x: nx, y: ny });
+    if (!mapState.anim) {
+        startStepAnim(dx, dy);
+    } else if (mapState.moveQueue.length < 6) {
+        mapState.moveQueue.push({ dx, dy });
+    }
+
     updateMapUI();
     renderMapCanvas();
 }
 
 export function undoExplorerStep() {
-    if (mapState.path.length > 1) {
+    mapState.moveQueue = [];
+    mapState.missionPassed = false;
+    if (mapState.anim) {
+        mapState.anim = null;
+    } else if (mapState.path.length > 1) {
         mapState.path.pop();
-        updateMapUI();
-        renderMapCanvas();
     }
+    updateMapUI();
+    renderMapCanvas();
 }
 
 export function resetExplorer() {
     mapState.path = [{ x: mapState.start.x, y: mapState.start.y }];
     mapState.elapsedTime = 0;
     mapState.isTimerRunning = false;
+    mapState.missionPassed = false;
+    mapState.anim = null;
+    mapState.moveQueue = [];
+    mapState.facingRight = true;
     updateMapUI();
     renderMapCanvas();
 }
@@ -60,51 +143,48 @@ export function selectMission() {
     resetExplorer();
 }
 
-export function stepExplorerTimer(dt) {
-    if (!mapState.isTimerRunning) return;
-    mapState.elapsedTime += dt;
-    updateMapUI();
+export function stepExplorerMap(dt) {
+    let needsRender = false;
+
+    if (mapState.isTimerRunning) {
+        mapState.elapsedTime += dt;
+    }
+
+    if (mapState.anim) {
+        needsRender = true;
+        const cellsPerSec = mapState.walkSpeed / 10;
+        mapState.anim.progress += dt * cellsPerSec;
+
+        if (mapState.anim.progress >= 1) {
+            mapState.path.push({ x: mapState.anim.to.x, y: mapState.anim.to.y });
+            mapState.anim = null;
+
+            // ตรวจว่าถึงเป้าหมายของภารกิจแล้วหรือยัง ถ้าผ่านให้หยุดคิว
+            checkMissionStatus();
+            if (!mapState.missionPassed && mapState.moveQueue.length > 0) {
+                const next = mapState.moveQueue.shift();
+                startStepAnim(next.dx, next.dy);
+            } else if (mapState.missionPassed) {
+                mapState.moveQueue = [];
+            }
+        }
+    }
+
+    if (mapState.isTimerRunning || needsRender) {
+        updateMapUI();
+    }
+    if (needsRender) {
+        renderMapCanvas();
+    }
 }
 
-export function updateMapUI() {
-    const steps = mapState.path.length - 1;
-    const distance = steps * 10;
-    const t = mapState.elapsedTime;
-
+function checkMissionStatus() {
     const curr = mapState.path[mapState.path.length - 1];
+    const distance = (mapState.path.length - 1) * 10;
     const dx = (curr.x - mapState.start.x) * 10;
     const dy = (curr.y - mapState.start.y) * 10;
     const dispMag = Math.hypot(dx, dy);
 
-    let dirText = 'อยู่ที่จุดเริ่มต้น';
-    if (dispMag > 0) {
-        let deg = Math.round(Math.atan2(-dy, dx) * (180 / Math.PI));
-        if (deg < 0) deg += 360;
-        if (dx > 0 && dy === 0) dirText = 'ทิศตะวันออก (0°)';
-        else if (dx < 0 && dy === 0) dirText = 'ทิศตะวันตก (180°)';
-        else if (dx === 0 && dy < 0) dirText = 'ทิศเหนือ (90°)';
-        else if (dx === 0 && dy > 0) dirText = 'ทิศใต้ (270°)';
-        else if (dx > 0 && dy < 0) dirText = 'ตะวันออกเฉียงเหนือ (' + deg + '°)';
-        else if (dx < 0 && dy < 0) dirText = 'ตะวันตกเฉียงเหนือ (' + deg + '°)';
-        else if (dx < 0 && dy > 0) dirText = 'ตะวันตกเฉียงใต้ (' + deg + '°)';
-        else dirText = 'ตะวันออกเฉียงใต้ (' + deg + '°)';
-    }
-
-    const avgSpeed = t > 0.05 ? (distance / t) : 0;
-    const avgVel = t > 0.05 ? (dispMag / t) : 0;
-
-    document.getElementById('map-dist-val').innerHTML = distance + ' <span style="font-size: 0.85rem; font-weight: 500;">m</span>';
-    document.getElementById('map-disp-val').innerHTML = dispMag.toFixed(1) + ' <span style="font-size: 0.85rem; font-weight: 500;">m</span>';
-    document.getElementById('map-disp-dir').textContent = 'ทิศ: ' + dirText;
-    document.getElementById('map-time-val').innerHTML = t.toFixed(1) + ' <span style="font-size: 0.85rem; font-weight: 500; color: #64748b;">s</span>';
-    document.getElementById('map-speed-val').innerHTML = avgSpeed.toFixed(2) + ' <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span>';
-    document.getElementById('map-vel-val').innerHTML = avgVel.toFixed(2) + ' <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span>';
-    document.getElementById('map-curr-coord').textContent = '(' + curr.x + ', ' + curr.y + ')';
-
-    document.getElementById('map-speed-formula').textContent = 'v = s / t = ' + distance + ' / ' + t.toFixed(1);
-    document.getElementById('map-vel-formula').innerHTML = '<span class="vec">v</span> = <span class="vec">s</span> / t = ' + dispMag.toFixed(1) + ' / ' + t.toFixed(1);
-
-    const badge = document.getElementById('map-mission-badge');
     let passed = false;
     if (mapState.mission === 1 && curr.x === mapState.goal.x && curr.y === mapState.goal.y) {
         passed = true;
@@ -114,8 +194,58 @@ export function updateMapUI() {
         passed = true;
     }
 
+    mapState.missionPassed = passed;
     if (passed) {
         mapState.isTimerRunning = false;
+    }
+}
+
+export function updateMapUI() {
+    const vis = getVisualState();
+    const distance = vis.distance;
+    const t = mapState.elapsedTime;
+
+    const dx = (vis.x - mapState.start.x) * 10;
+    const dy = (vis.y - mapState.start.y) * 10;
+    const dispMag = Math.hypot(dx, dy);
+
+    let dirText = 'อยู่ที่จุดเริ่มต้น';
+    if (dispMag > 0.2) {
+        let deg = Math.round(Math.atan2(-dy, dx) * (180 / Math.PI));
+        if (deg < 0) deg += 360;
+        if (Math.abs(dy) < 0.2 && dx > 0) dirText = 'ทิศตะวันออก (0°)';
+        else if (Math.abs(dy) < 0.2 && dx < 0) dirText = 'ทิศตะวันตก (180°)';
+        else if (Math.abs(dx) < 0.2 && dy < 0) dirText = 'ทิศเหนือ (90°)';
+        else if (Math.abs(dx) < 0.2 && dy > 0) dirText = 'ทิศใต้ (270°)';
+        else if (dx > 0 && dy < 0) dirText = 'ตะวันออกเฉียงเหนือ (' + deg + '°)';
+        else if (dx < 0 && dy < 0) dirText = 'ตะวันตกเฉียงเหนือ (' + deg + '°)';
+        else if (dx < 0 && dy > 0) dirText = 'ตะวันตกเฉียงใต้ (' + deg + '°)';
+        else dirText = 'ตะวันออกเฉียงใต้ (' + deg + '°)';
+    }
+
+    const avgSpeed = t > 0.05 ? (distance / t) : 0;
+    const avgVel = t > 0.05 ? (dispMag / t) : 0;
+
+    const distText = vis.isMoving ? distance.toFixed(1) : Math.round(distance).toString();
+    document.getElementById('map-dist-val').innerHTML = distText + ' <span style="font-size: 0.85rem; font-weight: 500;">m</span>';
+    document.getElementById('map-disp-val').innerHTML = dispMag.toFixed(1) + ' <span style="font-size: 0.85rem; font-weight: 500;">m</span>';
+    document.getElementById('map-disp-dir').textContent = 'ทิศ: ' + dirText;
+    document.getElementById('map-time-val').innerHTML = t.toFixed(1) + ' <span style="font-size: 0.85rem; font-weight: 500; color: #64748b;">s</span>';
+    document.getElementById('map-speed-val').innerHTML = avgSpeed.toFixed(2) + ' <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span>';
+    document.getElementById('map-vel-val').innerHTML = avgVel.toFixed(2) + ' <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">m/s</span>';
+
+    const curr = mapState.path[mapState.path.length - 1];
+    document.getElementById('map-curr-coord').textContent = '(' + curr.x + ', ' + curr.y + ')';
+
+    document.getElementById('map-speed-formula').textContent = 'v = s / t = ' + distText + ' / ' + t.toFixed(1);
+    document.getElementById('map-vel-formula').innerHTML = '<span class="vec">v</span> = <span class="vec">s</span> / t = ' + dispMag.toFixed(1) + ' / ' + t.toFixed(1);
+
+    if (!mapState.anim) {
+        checkMissionStatus();
+    }
+
+    const badge = document.getElementById('map-mission-badge');
+    if (mapState.missionPassed) {
         badge.style.background = '#dcfce7';
         badge.style.color = '#14532d';
         badge.style.border = '1px solid #16a34a';
@@ -128,6 +258,30 @@ export function updateMapUI() {
     }
 }
 
+function drawMiniPill(ctx, x, y, text, color, bgColor) {
+    ctx.save();
+    ctx.font = 'bold 10.5px "Prompt", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(text).width;
+    const padX = 5;
+    const boxH = 17;
+    const halfW = tw / 2 + padX;
+    const canvasW = ctx.canvas.clientWidth || 640;
+    const cx = Math.max(halfW + 4, Math.min(canvasW - halfW - 4, x));
+
+    ctx.fillStyle = bgColor || 'rgba(255, 255, 255, 0.92)';
+    fillRoundRect(ctx, cx - halfW, y - boxH / 2, halfW * 2, boxH, 5);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.fillText(text, cx, y + 0.5);
+    ctx.restore();
+}
+
 export function renderMapCanvas() {
     const setup = setupCanvas(document.getElementById('mapCanvas'));
     if (!setup) return;
@@ -136,6 +290,10 @@ export function renderMapCanvas() {
 
     const cellW = w / mapState.cols;
     const cellH = h / mapState.rows;
+    const centerOf = (pt) => ({
+        px: (pt.x + 0.5) * cellW,
+        py: (pt.y + 0.5) * cellH
+    });
 
     // เส้นตารางกริด
     ctx.strokeStyle = '#cbd5e1';
@@ -153,24 +311,19 @@ export function renderMapCanvas() {
         ctx.stroke();
     }
 
-    // ไฮไลต์ช่องที่เดินได้รอบตัวละคร
-    const curr = mapState.path[mapState.path.length - 1];
+    // ไฮไลต์ช่องที่เดินได้รอบตำแหน่งเป้าหมายล่าสุด
+    const planned = getPlannedEndPos();
     const dirs = [
-        { x: curr.x + 1, y: curr.y },
-        { x: curr.x - 1, y: curr.y },
-        { x: curr.x, y: curr.y + 1 },
-        { x: curr.x, y: curr.y - 1 }
+        { x: planned.x + 1, y: planned.y },
+        { x: planned.x - 1, y: planned.y },
+        { x: planned.x, y: planned.y + 1 },
+        { x: planned.x, y: planned.y - 1 }
     ];
     ctx.fillStyle = 'rgba(79, 70, 229, 0.12)';
     dirs.forEach(n => {
         if (n.x >= 0 && n.x < mapState.cols && n.y >= 0 && n.y < mapState.rows && !isObstacle(n.x, n.y)) {
             ctx.fillRect(n.x * cellW + 2, n.y * cellH + 2, cellW - 4, cellH - 4);
         }
-    });
-
-    const centerOf = (pt) => ({
-        px: (pt.x + 0.5) * cellW,
-        py: (pt.y + 0.5) * cellH
     });
 
     // สิ่งกีดขวาง
@@ -190,8 +343,45 @@ export function renderMapCanvas() {
     ctx.fillText('🏠', startPx.px, startPx.py);
     ctx.fillText('🏫', goalPx.px, goalPx.py);
 
-    // เส้นประสีน้ำเงิน (ระยะทาง s)
-    if (mapState.path.length > 1) {
+    const vis = getVisualState();
+    const visPx = centerOf(vis);
+
+    // เส้นช่วยสามเหลี่ยมมุมฉาก (Δx, Δy) เพื่อช่วยให้นักเรียนเห็นที่มาของการกระจัดแนวเฉียง
+    const dxMeters = Math.abs(vis.x - mapState.start.x) * 10;
+    const dyMeters = Math.abs(vis.y - mapState.start.y) * 10;
+    if (mapState.showTriangle && dxMeters > 1.5 && dyMeters > 1.5) {
+        const cornerPx = { px: visPx.px, py: startPx.py };
+        ctx.save();
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(startPx.px, startPx.py);
+        ctx.lineTo(cornerPx.px, cornerPx.py);
+        ctx.lineTo(visPx.px, visPx.py);
+        ctx.stroke();
+
+        // สัญลักษณ์มุมฉาก 90°
+        ctx.setLineDash([]);
+        const sq = 10;
+        const sx = startPx.px < cornerPx.px ? -sq : sq;
+        const sy = visPx.py < cornerPx.py ? -sq : sq;
+        ctx.beginPath();
+        ctx.moveTo(cornerPx.px + sx, cornerPx.py);
+        ctx.lineTo(cornerPx.px + sx, cornerPx.py + sy);
+        ctx.lineTo(cornerPx.px, cornerPx.py + sy);
+        ctx.stroke();
+        ctx.restore();
+
+        // ป้ายกำกับ Δx และ Δy
+        const dxLabelY = startPx.py + (visPx.py < startPx.py ? 13 : -13);
+        const dyLabelX = cornerPx.px + (startPx.px < cornerPx.px ? 26 : -26);
+        drawMiniPill(ctx, (startPx.px + cornerPx.px) / 2, dxLabelY, 'Δx = ' + dxMeters.toFixed(0) + ' m', '#4338ca');
+        drawMiniPill(ctx, dyLabelX, (cornerPx.py + visPx.py) / 2, 'Δy = ' + dyMeters.toFixed(0) + ' m', '#4338ca');
+    }
+
+    // เส้นประสีน้ำเงิน (ระยะทาง s — ยืดต่อเนื่องตามก้าวเดินจริง)
+    if (mapState.path.length > 1 || mapState.anim) {
         ctx.save();
         ctx.strokeStyle = '#2563eb';
         ctx.lineWidth = 4;
@@ -203,19 +393,31 @@ export function renderMapCanvas() {
             if (i === 0) ctx.moveTo(c.px, c.py);
             else ctx.lineTo(c.px, c.py);
         });
+        if (mapState.anim) {
+            ctx.lineTo(visPx.px, visPx.py);
+        }
         ctx.stroke();
         ctx.restore();
     }
 
-    // ลูกศรทึบสีแดง (การกระจัด s⃗)
-    const currPx = centerOf(curr);
-    if (curr.x !== mapState.start.x || curr.y !== mapState.start.y) {
-        drawVectorArrow(ctx, startPx.px, startPx.py, currPx.px, currPx.py, '#dc2626', 4, 'การกระจัด s', -14);
+    // ลูกศรทึบสีแดง (การกระจัด s⃗ — ยืด/หดแบบ Real-time ตามตัวละคร)
+    const dispMag = Math.hypot(dxMeters, dyMeters);
+    if (dispMag > 0.5) {
+        const arrowLabel = 'การกระจัด = ' + dispMag.toFixed(1) + ' m';
+        drawVectorArrow(ctx, startPx.px, startPx.py, visPx.px, visPx.py, '#dc2626', 4, arrowLabel, -14);
     }
 
-    // ตัวละครนักสำรวจ
+    // ตัวละครนักสำรวจ (ขยับนุ่มนวลและหันหน้าตามทิศทางเดิน)
+    ctx.save();
+    ctx.translate(visPx.px, visPx.py - 2 - vis.bob);
+    if (mapState.facingRight) {
+        ctx.scale(-1, 1); // อีโมจิ 🚶 หันซ้ายเป็นค่าเริ่มต้น จึงพลิกเมื่อเดินขวา
+    }
     ctx.font = Math.min(cellW, cellH) * 0.56 + 'px sans-serif';
-    ctx.fillText('🚶', currPx.px, currPx.py - 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🚶', 0, 0);
+    ctx.restore();
 }
 
 export function initExplorerMap() {
@@ -223,9 +425,9 @@ export function initExplorerMap() {
         const rect = this.getBoundingClientRect();
         const col = Math.floor(((e.clientX - rect.left) / rect.width) * mapState.cols);
         const row = Math.floor(((e.clientY - rect.top) / rect.height) * mapState.rows);
-        const curr = mapState.path[mapState.path.length - 1];
-        const dx = col - curr.x;
-        const dy = row - curr.y;
+        const end = getPlannedEndPos();
+        const dx = col - end.x;
+        const dy = row - end.y;
         if (Math.abs(dx) + Math.abs(dy) === 1) {
             moveExplorer(dx, dy);
         }

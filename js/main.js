@@ -5,6 +5,9 @@ import { openLawModal, closeLawModal, closeModalOnBackdrop } from './ui/modal.js
 import { checkQuiz } from './ui/quiz.js';
 import {
     updateForce,
+    setNetForceMass,
+    toggleNetForceDots,
+    toggleNetForceSlowMo,
     updateNetForceUI,
     toggleNetForceRun,
     resetNetForce,
@@ -16,13 +19,18 @@ import {
     undoExplorerStep,
     resetExplorer,
     selectMission,
-    stepExplorerTimer,
+    setExplorerSpeed,
+    toggleMapTriangle,
+    stepExplorerMap,
     updateMapUI,
     renderMapCanvas,
     initExplorerMap
 } from './labs/explorerMap.js';
 import {
     setSpaceMass,
+    setSpaceForce,
+    toggleSpaceDots,
+    toggleSpaceGraph,
     stopSpacecraft,
     setSpacePushDir,
     releaseSpacePushDir,
@@ -64,14 +72,22 @@ Object.assign(window, {
     closeModalOnBackdrop,
     checkQuiz,
     updateForce,
+    setNetForceMass,
+    toggleNetForceDots,
+    toggleNetForceSlowMo,
     toggleNetForceRun,
     resetNetForce,
     selectMission,
+    setExplorerSpeed,
+    toggleMapTriangle,
     moveExplorer,
     undoExplorerStep,
     resetExplorer,
     stopSpacecraft,
-    setSpaceMass
+    setSpaceMass,
+    setSpaceForce,
+    toggleSpaceDots,
+    toggleSpaceGraph
 });
 
 // ควบคุมด้วยคีย์บอร์ด
@@ -112,7 +128,7 @@ function mainLoop(ts) {
         stepNetForce(dt);
         renderNetForceCanvas();
     } else if (activeTab === 2) {
-        stepExplorerTimer(dt);
+        stepExplorerMap(dt);
     } else if (activeTab === 3) {
         stepPushGlide(dt);
         renderSpaceCanvas();

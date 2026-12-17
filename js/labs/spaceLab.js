@@ -8,8 +8,22 @@ const pgState = {
     pushForce: 20,
     pushDir: 0,
     vel: 0,
-    bgOffset: 0
+    worldX: 0,
+    bgOffset: 0,
+    showDots: true,
+    showGraph: true,
+    motionDots: [],
+    dotTimer: 0,
+    particles: [],
+    velHistory: [],
+    graphTimer: 0
 };
+
+const PIXELS_PER_METER = 24;
+const DOT_INTERVAL = 0.35;
+const MAX_DOTS = 45;
+const GRAPH_SAMPLE_INTERVAL = 0.06;
+const MAX_GRAPH_POINTS = 150;
 
 export function setSpaceMass(m) {
     pgState.mass = m;
@@ -18,9 +32,42 @@ export function setSpaceMass(m) {
     document.getElementById('mass-btn-' + m).classList.add('active');
 }
 
+export function setSpaceForce(force) {
+    pgState.pushForce = force;
+    [10, 20, 40].forEach(f => {
+        const btn = document.getElementById('pg-force-' + f);
+        if (btn) btn.classList.toggle('active', f === force);
+    });
+    const hint = document.getElementById('pg-push-hint');
+    if (hint) {
+        hint.textContent = 'กดปุ่มค้างไว้เพื่อจุดไอพ่นออกแรง ' + force + ' N (ปล่อยมือเมื่อต้องการหยุดออกแรง)';
+    }
+}
+
+export function toggleSpaceDots() {
+    pgState.showDots = !pgState.showDots;
+    const btn = document.getElementById('pg-dots-btn');
+    if (btn) btn.classList.toggle('active', pgState.showDots);
+    renderSpaceCanvas();
+}
+
+export function toggleSpaceGraph() {
+    pgState.showGraph = !pgState.showGraph;
+    const btn = document.getElementById('pg-graph-btn');
+    const wrap = document.getElementById('pg-graph-wrap');
+    if (btn) btn.classList.toggle('active', pgState.showGraph);
+    if (wrap) wrap.classList.toggle('hidden', !pgState.showGraph);
+    if (pgState.showGraph) renderSpaceGraph();
+}
+
 export function stopSpacecraft() {
     pgState.pushDir = 0;
     pgState.vel = 0;
+    pgState.motionDots = [];
+    pgState.dotTimer = 0;
+    pgState.particles = [];
+    pgState.velHistory = [];
+    pgState.graphTimer = 0;
 }
 
 export function setSpacePushDir(dir) {
@@ -52,6 +99,32 @@ export function initSpaceLab() {
     bindHoldButton('pg-push-right', 1);
 }
 
+function getMotionKind(force, vel) {
+    if (force === 0) return 'const';
+    if (Math.abs(vel) > 0.25 && force * vel < 0) return 'decel';
+    return 'accel';
+}
+
+function spawnGasParticles() {
+    if (pgState.pushDir === 0) return;
+    const gasDir = -pgState.pushDir; // ก๊าซพุ่งสวนทางกับแรงที่ดันยาน (กฎข้อที่ 3)
+    const count = pgState.pushForce === 40 ? 6 : (pgState.pushForce === 20 ? 4 : 3);
+    const speedBase = pgState.pushForce === 40 ? 230 : (pgState.pushForce === 20 ? 175 : 130);
+
+    for (let i = 0; i < count; i++) {
+        pgState.particles.push({
+            ox: gasDir * (4 + Math.random() * 6), // ระยะเริ่มจากหัวฉีด
+            oy: (Math.random() - 0.5) * 14,
+            vx: gasDir * (speedBase + Math.random() * 80),
+            vy: (Math.random() - 0.5) * 46,
+            r: 3 + Math.random() * (pgState.pushForce === 40 ? 4.5 : 3.2),
+            life: 0,
+            maxLife: 0.34 + Math.random() * 0.24,
+            warm: pgState.pushDir === 1
+        });
+    }
+}
+
 export function stepPushGlide(dt) {
     const force = pgState.pushDir * pgState.pushForce;
     const acc = force / pgState.mass;
@@ -61,7 +134,45 @@ export function stepPushGlide(dt) {
     if (pgState.pushDir === 0 && Math.abs(pgState.vel) < 0.05) {
         pgState.vel = 0;
     }
-    pgState.bgOffset -= pgState.vel * 24 * dt;
+
+    pgState.worldX += pgState.vel * dt;
+    pgState.bgOffset = -pgState.worldX * PIXELS_PER_METER;
+
+    const kind = getMotionKind(force, pgState.vel);
+
+    // อนุภาคก๊าซไอพ่น (กฎข้อที่ 3)
+    spawnGasParticles();
+    for (let i = pgState.particles.length - 1; i >= 0; i--) {
+        const p = pgState.particles[i];
+        p.life += dt;
+        p.ox += p.vx * dt;
+        p.oy += p.vy * dt;
+        if (p.life >= p.maxLife) {
+            pgState.particles.splice(i, 1);
+        }
+    }
+
+    // รอยจุดตามเวลาในพิกัดอวกาศ (Motion Dots)
+    if (Math.abs(pgState.vel) > 0.2) {
+        pgState.dotTimer += dt;
+        if (pgState.dotTimer >= DOT_INTERVAL) {
+            pgState.dotTimer -= DOT_INTERVAL;
+            pgState.motionDots.push({ worldX: pgState.worldX, kind });
+            if (pgState.motionDots.length > MAX_DOTS) {
+                pgState.motionDots.shift();
+            }
+        }
+    }
+
+    // เก็บประวัติความเร็วสำหรับกราฟ v-t แบบ Real-time
+    pgState.graphTimer += dt;
+    if (pgState.graphTimer >= GRAPH_SAMPLE_INTERVAL) {
+        pgState.graphTimer -= GRAPH_SAMPLE_INTERVAL;
+        pgState.velHistory.push({ v: pgState.vel, kind });
+        if (pgState.velHistory.length > MAX_GRAPH_POINTS) {
+            pgState.velHistory.shift();
+        }
+    }
 
     document.getElementById('pg-force-val').innerHTML = force + ' <span class="unit">N</span>';
     document.getElementById('pg-acc-val').innerHTML = acc.toFixed(1) + ' <span class="unit">m/s²</span>';
@@ -85,7 +196,7 @@ export function stepPushGlide(dt) {
         l1Card.className = 'law-card active-green';
         l1Pill.textContent = '● ทำงานอยู่';
         l1Text.textContent = Math.abs(pgState.vel) > 0
-            ? 'ปล่อยมือแล้ว (F = 0 N): ยานเคลื่อนที่ต่อไปด้วยความเร็วคงที่ ' + pgState.vel.toFixed(1) + ' m/s'
+            ? 'ปล่อยมือแล้ว (F = 0 N): ยานเคลื่อนที่ด้วยความเร็วคงที่ ' + pgState.vel.toFixed(1) + ' m/s (สังเกตกราฟ v–t เป็นเส้นตรงแนวนอน)'
             : 'ปล่อยมือแล้ว (F = 0 N): ยานหยุดนิ่งอยู่กับที่ (v = 0 m/s) ตามกฎความเฉื่อย';
 
         l2Card.className = 'law-card';
@@ -94,13 +205,14 @@ export function stepPushGlide(dt) {
 
         l3Card.className = 'law-card';
         l3Pill.textContent = '○ รอจุดไอพ่น';
+        l3Text.textContent = 'ยานพ่นก๊าซไปด้านหนึ่ง (แรงกิริยา ' + pgState.pushForce + ' N) ก๊าซจึงดันยานไปทิศตรงข้าม (แรงปฏิกิริยา ' + pgState.pushForce + ' N)';
 
         if (Math.abs(pgState.vel) > 0) {
             banner.style.color = '#6ee7b7';
-            banner.textContent = '✨ กฎข้อที่ 1 ทำงาน (F = 0 N): ยานเคลื่อนที่ด้วยความเร็วคงที่ (' + pgState.vel.toFixed(1) + ' m/s) โดยไม่ต้องมีแรงผลัก!';
+            banner.textContent = '✨ กฎข้อ 1 (F = 0 N): ยานไหลด้วยความเร็วคงที่ ' + pgState.vel.toFixed(1) + ' m/s — รอยจุดห่างเท่ากัน & กราฟเป็นเส้นนอน!';
         } else {
             banner.style.color = '#7dd3fc';
-            banner.textContent = '🛑 วัตถุหยุดนิ่ง (F = 0 N, v = 0 m/s) — กดปุ่มผลักค้างไว้เพื่อสังเกตกฎข้อที่ 2 และ 3';
+            banner.textContent = '🛑 วัตถุหยุดนิ่ง (F = 0 N, v = 0 m/s) — กดปุ่มผลักค้างไว้แล้วปล่อยมือเพื่อสังเกตกฎทั้ง 3 ข้อ';
         }
     } else {
         l1Card.className = 'law-card';
@@ -112,13 +224,95 @@ export function stepPushGlide(dt) {
 
         l3Card.className = 'law-card active-sky';
         l3Pill.textContent = '● ทำงานอยู่';
-        const gasDir = pgState.pushDir === 1 ? 'ซ้าย' : 'ขวา';
-        const shipDir = pgState.pushDir === 1 ? 'ขวา' : 'ซ้าย';
-        l3Text.textContent = 'ยานพ่นก๊าซไปทาง' + gasDir + ' 20 N (กิริยา) = ก๊าซดันยานไปทาง' + shipDir + ' 20 N (ปฏิกิริยา)';
+        const gasDirText = pgState.pushDir === 1 ? 'ซ้าย' : 'ขวา';
+        const shipDirText = pgState.pushDir === 1 ? 'ขวา' : 'ซ้าย';
+        l3Text.textContent = 'ยานพ่นก๊าซไปทาง' + gasDirText + ' ' + pgState.pushForce + ' N (กิริยา) = ก๊าซดันยานไปทาง' + shipDirText + ' ' + pgState.pushForce + ' N (ปฏิกิริยา)';
 
-        banner.style.color = '#fde047';
-        banner.textContent = '🚀 กฎข้อ 2 & 3 ทำงาน: ไอพ่นดันยานด้วยแรง ' + Math.abs(force) + ' N เกิดความเร่ง ' + Math.abs(acc).toFixed(1) + ' m/s²!';
+        if (kind === 'decel') {
+            banner.style.color = '#fda4af';
+            banner.textContent = '🛑 จุดไอพ่นต้านทิศการเคลื่อนที่! แรง ' + Math.abs(force) + ' N ทำให้ยานช้าลง (a = ' + Math.abs(acc).toFixed(1) + ' m/s²)';
+        } else {
+            banner.style.color = '#fde047';
+            banner.textContent = '🚀 กฎข้อ 2 & 3: ยานพ่นก๊าซ ' + Math.abs(force) + ' N → ก๊าซดันยานเร่ง ' + Math.abs(acc).toFixed(1) + ' m/s²!';
+        }
     }
+}
+
+export function renderSpaceGraph() {
+    if (!pgState.showGraph) return;
+    const canvas = document.getElementById('spaceGraphCanvas');
+    const setup = setupCanvas(canvas);
+    if (!setup) return;
+    const { ctx, width: w, height: h } = setup;
+    ctx.clearRect(0, 0, w, h);
+
+    const padLeft = 40;
+    const padRight = 10;
+    const padTop = 8;
+    const padBottom = 10;
+    const plotW = w - padLeft - padRight;
+    const plotH = h - padTop - padBottom;
+    const midY = padTop + plotH / 2;
+
+    // กรอบและเส้นอ้างอิง v = +40, 0, -40
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, padTop);
+    ctx.lineTo(w - padRight, padTop);
+    ctx.moveTo(padLeft, h - padBottom);
+    ctx.lineTo(w - padRight, h - padBottom);
+    ctx.stroke();
+
+    // เส้นศูนย์ v = 0
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(padLeft, midY);
+    ctx.lineTo(w - padRight, midY);
+    ctx.stroke();
+    ctx.restore();
+
+    // ป้ายแกน Y
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 9.5px "Prompt", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('+40', padLeft - 6, padTop + 2);
+    ctx.fillText('0', padLeft - 6, midY);
+    ctx.fillText('-40', padLeft - 6, h - padBottom - 2);
+
+    const pts = pgState.velHistory;
+    if (pts.length < 2) return;
+
+    const toY = (v) => midY - (v / 40) * (plotH / 2);
+    const stepX = plotW / (MAX_GRAPH_POINTS - 1);
+    const startX = padLeft + (MAX_GRAPH_POINTS - pts.length) * stepX;
+
+    // วาดเส้นกราฟแยกสีตามกฎนิวตันในแต่ละช่วงเวลา
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1];
+        const p1 = pts[i];
+        ctx.strokeStyle = p1.kind === 'const'
+            ? '#34d399'
+            : (p1.kind === 'decel' ? '#fb7185' : '#fb923c');
+        ctx.beginPath();
+        ctx.moveTo(startX + (i - 1) * stepX, toY(p0.v));
+        ctx.lineTo(startX + i * stepX, toY(p1.v));
+        ctx.stroke();
+    }
+
+    // จุดปลายล่าสุด
+    const last = pts[pts.length - 1];
+    const lx = startX + (pts.length - 1) * stepX;
+    const ly = toY(last.v);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+    ctx.fill();
 }
 
 export function renderSpaceCanvas() {
@@ -161,37 +355,88 @@ export function renderSpaceCanvas() {
     const scale = baseScale * (isCompact ? 0.82 : 1);
     const shipW = 84 * scale;
     const shipH = 52 * scale;
-    const thrustArrowLen = Math.min(115, w * 0.28);
-    const actionLabel = isCompact ? 'กิริยา: ดันก๊าซ 20 N' : 'แรงกิริยา: ยานดันก๊าซ 20 N';
-    const reactionLabel = isCompact ? 'ปฏิกิริยา: ดันยาน 20 N' : 'แรงปฏิกิริยา: ก๊าซดันยาน 20 N';
 
-    // เปลวไฟไอพ่นและลูกศรแรงกิริยา-ปฏิกิริยา
-    if (pgState.pushDir === 1) {
-        ctx.fillStyle = '#f97316';
-        ctx.beginPath();
-        ctx.moveTo(cx - shipW / 2, cy - 11);
-        ctx.lineTo(cx - shipW / 2 - (isCompact ? 30 : 42) - Math.random() * 12, cy);
-        ctx.lineTo(cx - shipW / 2, cy + 11);
-        ctx.closePath();
+    // ป้ายคำอธิบายรอยจุดมุมซ้ายบน (เมื่อเปิดใช้งาน)
+    if (pgState.showDots) {
+        ctx.save();
+        const legendText = isCompact
+            ? 'รอยจุดทุก 0.35 วิ: 🟢 คงที่  🟠 เร่ง  🔴 ช้าลง'
+            : 'รอยจุดทุก 0.35 วิ:  🟢 ห่างเท่ากัน = เร็วคงที่ (กฎข้อ 1)   🟠 ห่างขึ้น = เร่ง   🔴 ถี่ลง = ช้าลง';
+        ctx.font = (isCompact ? '600 10px' : '600 11px') + ' "Prompt", sans-serif';
+        const tw = ctx.measureText(legendText).width;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = 1;
+        fillRoundRect(ctx, 10, 10, tw + 16, 22, 7);
         ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(legendText, 18, 21.5);
+        ctx.restore();
+    }
 
+    // รอยจุดตามเวลา (Motion Dots) ตามแนวการเคลื่อนที่ของยาน
+    if (pgState.showDots && pgState.motionDots.length > 0) {
+        const total = pgState.motionDots.length;
+        pgState.motionDots.forEach((dot, idx) => {
+            const screenX = cx + (dot.worldX - pgState.worldX) * PIXELS_PER_METER;
+            if (screenX < -10 || screenX > w + 10) return;
+            const alpha = 0.3 + 0.7 * ((idx + 1) / total);
+            const color = dot.kind === 'const'
+                ? 'rgba(52, 211, 153, ' + alpha + ')'
+                : (dot.kind === 'decel'
+                    ? 'rgba(251, 113, 133, ' + alpha + ')'
+                    : 'rgba(251, 146, 60, ' + alpha + ')');
+            ctx.beginPath();
+            ctx.arc(screenX, cy, 4.2, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, ' + (alpha * 0.75) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        });
+    }
+
+    // วาดอนุภาคก๊าซไอพ่นที่พุ่งออกจริง (กฎข้อที่ 3)
+    pgState.particles.forEach(p => {
+        const ratio = 1 - p.life / p.maxLife;
+        const nozzleX = p.warm ? (cx - shipW / 2) : (cx + shipW / 2);
+        const px = nozzleX + p.ox;
+        const py = cy + p.oy;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ratio);
+        ctx.fillStyle = p.warm
+            ? (ratio > 0.55 ? '#fde047' : '#f97316')
+            : (ratio > 0.55 ? '#bae6fd' : '#3b82f6');
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * (0.55 + 0.6 * ratio), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    const thrustArrowLen = Math.min(125, w * 0.28) * (pgState.pushForce === 40 ? 1.15 : (pgState.pushForce === 10 ? 0.8 : 1));
+    const fVal = pgState.pushForce;
+    const actionLabel = isCompact ? 'กิริยา: ดันก๊าซ ' + fVal + ' N' : 'แรงกิริยา: ยานดันก๊าซ ' + fVal + ' N';
+    const reactionLabel = isCompact ? 'ปฏิกิริยา: ดันยาน ' + fVal + ' N' : 'แรงปฏิกิริยา: ก๊าซดันยาน ' + fVal + ' N';
+
+    // ลูกศรแรงกิริยา-ปฏิกิริยาขณะจุดไอพ่น
+    if (pgState.pushDir === 1) {
         drawVectorArrow(ctx, cx - shipW / 2 - 8, cy - 30, cx - shipW / 2 - thrustArrowLen, cy - 30, '#f43f5e', 4, actionLabel, -14);
         drawVectorArrow(ctx, cx, cy - shipH / 2 - 28, cx + thrustArrowLen, cy - shipH / 2 - 28, '#fb923c', 5, reactionLabel, -14);
     } else if (pgState.pushDir === -1) {
-        ctx.fillStyle = '#3b82f6';
-        ctx.beginPath();
-        ctx.moveTo(cx + shipW / 2, cy - 11);
-        ctx.lineTo(cx + shipW / 2 + (isCompact ? 30 : 42) + Math.random() * 12, cy);
-        ctx.lineTo(cx + shipW / 2, cy + 11);
-        ctx.closePath();
-        ctx.fill();
-
         drawVectorArrow(ctx, cx + shipW / 2 + 8, cy - 30, cx + shipW / 2 + thrustArrowLen, cy - 30, '#f43f5e', 4, actionLabel, -14);
         drawVectorArrow(ctx, cx, cy - shipH / 2 - 28, cx - thrustArrowLen, cy - shipH / 2 - 28, '#60a5fa', 5, reactionLabel, -14);
     }
 
     // ตัวยานอวกาศ
     ctx.save();
+    // หัวฉีดไอพ่นซ้าย-ขวา
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cx - shipW / 2 - 6, cy - 9, 7, 18);
+    ctx.fillRect(cx + shipW / 2 - 1, cy - 9, 7, 18);
+
     ctx.fillStyle = '#e2e8f0';
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 3;
@@ -206,7 +451,8 @@ export function renderSpaceCanvas() {
     ctx.fillStyle = '#1e293b';
     ctx.font = (isCompact ? 'bold 11.5px' : 'bold 13px') + ' "Prompt", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(pgState.mass + ' kg', cx, cy + shipH * 0.34);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pgState.mass + ' kg', cx, cy + shipH * 0.26);
     ctx.restore();
 
     // ลูกศรเวกเตอร์ความเร็ว v
@@ -216,4 +462,6 @@ export function renderSpaceCanvas() {
         const vLen = Math.min(maxVelArrow, Math.abs(pgState.vel) * 3.2 + 22);
         drawVectorArrow(ctx, cx, cy + shipH / 2 + 22, cx + vDir * vLen, cy + shipH / 2 + 22, '#38bdf8', 4, 'ความเร็ว v = ' + Math.abs(pgState.vel).toFixed(1) + ' m/s', 18);
     }
+
+    renderSpaceGraph();
 }

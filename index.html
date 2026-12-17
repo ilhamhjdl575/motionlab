@@ -45,7 +45,7 @@
             <div class="status-header-grid">
                 <div id="nf-status-card" class="card status-banner balanced">
                     <div>
-                        <div class="status-label">สถานะของแรงกระทำ (มวลกล่อง m = 10 kg)</div>
+                        <div id="nf-mass-header" class="status-label">สถานะของแรงกระทำ (มวลกล่อง m = 10 kg)</div>
                         <div id="nf-status-title" class="status-title" style="color: #047857;">⚖️ แรงสมดุล (ΣF = 0 N)</div>
                         <div id="nf-status-desc" class="status-desc">แรงฝั่งซ้ายเท่ากับแรงฝั่งขวา วัตถุจึงรักษาสภาพการเคลื่อนที่เดิม</div>
                     </div>
@@ -79,7 +79,20 @@
                     <canvas id="netForceCanvas"></canvas>
                 </div>
                 <div class="control-bar">
-                    <span style="font-size: 0.82rem; color: #cbd5e1;">🧊 พื้นรางลื่นไร้แรงเสียดทาน • มวลกล่อง m = 10 kg</span>
+                    <div class="sim-controls-left">
+                        <div class="sim-pill-group" role="group" aria-label="เลือกมวลกล่อง">
+                            <span class="sim-pill-label">📦 มวล:</span>
+                            <button id="nf-mass-5" class="sim-pill-btn" onclick="setNetForceMass(5)">5 kg</button>
+                            <button id="nf-mass-10" class="sim-pill-btn active" onclick="setNetForceMass(10)">10 kg</button>
+                            <button id="nf-mass-20" class="sim-pill-btn" onclick="setNetForceMass(20)">20 kg</button>
+                        </div>
+                        <button id="nf-dots-btn" class="sim-toggle-btn active" onclick="toggleNetForceDots()" title="แสดงรอยจุดตำแหน่งทุก 0.4 วินาที">
+                            ● รอยจุดเวลา
+                        </button>
+                        <button id="nf-slow-btn" class="sim-toggle-btn" onclick="toggleNetForceSlowMo()" title="ชะลอความเร็วภาพ 0.5 เท่าเพื่อสังเกตง่ายขึ้น">
+                            🐢 สโลว์ 0.5×
+                        </button>
+                    </div>
                     <div style="display: flex; gap: 8px;">
                         <button id="nf-go-btn" class="btn btn-green" onclick="toggleNetForceRun()">
                             <span id="nf-go-icon">▶</span> <span id="nf-go-label">เริ่มเคลื่อนที่ (Go!)</span>
@@ -239,6 +252,18 @@
                         <span style="font-weight: 700; color: #334155;">ตาราง 8×6 (1 ช่อง = 10 m)</span>
                     </div>
 
+                    <div class="map-sim-bar">
+                        <div class="map-pill-group" role="group" aria-label="เลือกความเร็วเดิน">
+                            <span class="map-pill-label">ความเร็วเดิน:</span>
+                            <button id="map-spd-5" class="map-pill-btn" onclick="setExplorerSpeed(5)">🚶 ช้า</button>
+                            <button id="map-spd-10" class="map-pill-btn active" onclick="setExplorerSpeed(10)">🏃 ปกติ</button>
+                            <button id="map-spd-20" class="map-pill-btn" onclick="setExplorerSpeed(20)">⚡ เร็ว</button>
+                        </div>
+                        <button id="map-tri-btn" class="map-toggle-btn active" onclick="toggleMapTriangle()" title="แสดงเส้นช่วยสามเหลี่ยมมุมฉาก Δx, Δy เพื่อดูที่มาของการกระจัดแนวเฉียง">
+                            📐 เส้นช่วยมุมฉาก (Δx, Δy)
+                        </button>
+                    </div>
+
                     <div class="canvas-stage map-stage">
                         <canvas id="mapCanvas" style="cursor: pointer;"></canvas>
                     </div>
@@ -364,8 +389,35 @@
                 <div class="canvas-stage space-stage">
                     <canvas id="spaceCanvas"></canvas>
                 </div>
-                <div style="background: #1e293b; border-top: 1px solid #334155; padding: 10px 16px; text-align: center;">
-                    <span id="pg-dynamic-text" style="font-size: 0.85rem; font-weight: 600; color: #7dd3fc;">
+                <div id="pg-graph-wrap" class="space-graph-wrap">
+                    <div class="space-graph-header">
+                        <span>📈 กราฟความเร็ว-เวลา (v–t) แบบสด</span>
+                        <span class="space-graph-legend">
+                            <span style="color: #34d399;">━ เส้นนอน = เร็วคงที่ (กฎข้อ 1)</span>
+                            <span style="color: #fb923c;">╱ เส้นเฉียง = เร่ง (กฎข้อ 2)</span>
+                            <span style="color: #fb7185;">╲ สวนทาง = ช้าลง</span>
+                        </span>
+                    </div>
+                    <div class="space-graph-stage">
+                        <canvas id="spaceGraphCanvas"></canvas>
+                    </div>
+                </div>
+                <div class="control-bar" style="border-top: 1px solid #334155;">
+                    <div class="sim-controls-left">
+                        <div class="sim-pill-group" role="group" aria-label="เลือกแรงไอพ่น">
+                            <span class="sim-pill-label">🔥 แรงไอพ่น:</span>
+                            <button id="pg-force-10" class="sim-pill-btn" onclick="setSpaceForce(10)">10 N</button>
+                            <button id="pg-force-20" class="sim-pill-btn active" onclick="setSpaceForce(20)">20 N</button>
+                            <button id="pg-force-40" class="sim-pill-btn" onclick="setSpaceForce(40)">40 N</button>
+                        </div>
+                        <button id="pg-dots-btn" class="sim-toggle-btn active" onclick="toggleSpaceDots()" title="แสดงรอยจุดตำแหน่งตามเวลา">
+                            ● รอยจุดเวลา
+                        </button>
+                        <button id="pg-graph-btn" class="sim-toggle-btn active" onclick="toggleSpaceGraph()" title="เปิด/ปิดกราฟความเร็ว-เวลา">
+                            📈 กราฟ v–t
+                        </button>
+                    </div>
+                    <span id="pg-dynamic-text" style="font-size: 0.83rem; font-weight: 600; color: #7dd3fc;">
                         🛑 ยานอวกาศหยุดนิ่ง (v = 0 m/s) — ลองกดปุ่ม "ผลักไปทางขวา (▶)" ค้างไว้แล้วปล่อยมือ!
                     </span>
                 </div>
@@ -374,7 +426,7 @@
             <!-- แผงควบคุมการผลักและการปรับมวล -->
             <div class="grid-2">
                 <div class="card">
-                    <div style="font-size: 0.78rem; font-weight: 600; color: #64748b; text-align: center; margin-bottom: 10px;">
+                    <div id="pg-push-hint" style="font-size: 0.78rem; font-weight: 600; color: #64748b; text-align: center; margin-bottom: 10px;">
                         กดปุ่มค้างไว้เพื่อจุดไอพ่นออกแรง 20 N (ปล่อยมือเมื่อต้องการหยุดออกแรง)
                     </div>
                     <div class="grid-3-keep">

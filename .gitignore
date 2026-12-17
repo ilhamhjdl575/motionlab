@@ -1,0 +1,10 @@
+# Python scripts & cache
+*.py
+__pycache__/
+*.py[cod]
+
+# Generated QR code images
+*.png
+*.jpg
+*.jpeg
+*.svg
